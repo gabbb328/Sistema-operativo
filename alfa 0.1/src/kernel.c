@@ -186,7 +186,6 @@ static void date_string(char*out){
 /* ---------- app e finestre ---------- */
 enum{APP_FINDER=0,APP_TERMINAL,APP_NOTES,APP_CALC,APP_MONITOR,APP_SECURITY,APP_EMU,APP_SETTINGS,APP_INFO,APP_COUNT};
 static const char*app_names[APP_COUNT]={"Finder","Terminale","Note","Calcolatrice","Monitor","Sicurezza","Emulatore","Impostazioni","Info"};
-static const char*app_glyph[APP_COUNT]={"F",">_","N","=","M","!","E","S","i"};
 static const uint32_t app_colors[APP_COUNT]={0x2E9BE6,0x22272E,0xF5C542,0xFF9F0A,0x34C759,0xFF453A,0xBF5AF2,0x8E8E93,0x5E5CE6};
 
 typedef struct{int x,y,w,h,open,minimized,maximized,px,py,pw,ph;} Window;
@@ -236,7 +235,7 @@ static const char*finder_files[5][9]={
  {"Leggimi.txt","Roadmap.txt","Grafite OS alfa 0.1","Terminale",0,0,0,0,0},
  {"Finder","Terminale","Note","Calcolatrice","Monitor","Sicurezza","Emulatore","Impostazioni","Info"},
  {"Leggimi.txt","Roadmap.txt","Idee.txt",0,0,0,0,0,0},
- {"Grafite.ch8","Gioco.nds","Gioco.3ds","Gioco.gba","Gioco.gb","Gioco.nes",0,0,0},
+ {"Grafite.ch8","Gioco.nds","Gioco.3ds","Gioco.gba","Gioco.gb","Gioco.nes","AppEsterna.app","Programma.exe","AppLinux.elf"},
  {"kernel.bin","driver: tastiera PS/2","driver: mouse PS/2","driver: framebuffer","firewall: attivo","privacy: no tracciamento","emulatore: CHIP-8 attivo","core DS/3DS: in arrivo",0},
 };
 
@@ -260,6 +259,123 @@ static char note_text[1024]="Idee per Grafite OS\n\n- desktop stile macOS\n- app
 static int note_len=0;
 
 /* ---------- disegno app ---------- */
+
+/* Icone disegnate per ogni app (niente lettere): coordinate in % del lato. */
+static void icon_rect(int ix,int iy,int sz,int a,int b,int w,int h,uint32_t c){
+ rect(back,ix+sz*a/100,iy+sz*b/100,sz*w/100>0?sz*w/100:1,sz*h/100>0?sz*h/100:1,c);
+}
+static void icon_dot(int ix,int iy,int sz,int a,int b,int r,uint32_t c){
+ circle(back,ix+sz*a/100,iy+sz*b/100,sz*r/100>0?sz*r/100:1,c);
+}
+static void draw_app_icon(int app,int ix,int iy,int sz){
+ uint32_t wht=C_WHITE,dark=0x1B2027;
+ switch(app){
+  case APP_FINDER: /* faccina stile Finder */
+   icon_dot(ix,iy,sz,35,38,6,dark);icon_dot(ix,iy,sz,65,38,6,dark);
+   icon_rect(ix,iy,sz,48,42,4,22,dark);
+   for(int i=0;i<5;i++)icon_rect(ix,iy,sz,30+i*9,68+(i==0||i==4?-6:0),7,6,dark);
+   break;
+  case APP_TERMINAL: /* >_ */
+   for(int i=0;i<5;i++){icon_rect(ix,iy,sz,22+i*6,26+i*5,8,7,0x7EE787);
+                        icon_rect(ix,iy,sz,22+i*6,66-i*5,8,7,0x7EE787);}
+   icon_rect(ix,iy,sz,56,68,22,7,wht);
+   break;
+  case APP_NOTES: /* foglio con righe */
+   icon_rect(ix,iy,sz,28,16,44,68,wht);
+   icon_rect(ix,iy,sz,58,16,14,14,0xF5C542);
+   for(int i=0;i<4;i++)icon_rect(ix,iy,sz,36,38+i*12,28-(i==3?10:0),5,0x8E8E93);
+   break;
+  case APP_CALC: /* display e tastierino */
+   icon_rect(ix,iy,sz,22,14,56,20,dark);
+   icon_rect(ix,iy,sz,58,19,14,10,0x7EE787);
+   for(int r=0;r<3;r++)for(int c=0;c<3;c++)
+    icon_dot(ix,iy,sz,32+c*18,50+r*16,6,wht);
+   break;
+  case APP_MONITOR: /* battito */
+   icon_rect(ix,iy,sz,14,52,16,6,wht);
+   for(int i=0;i<4;i++)icon_rect(ix,iy,sz,30+i*5,48-i*9,7,8,wht);
+   for(int i=0;i<4;i++)icon_rect(ix,iy,sz,50+i*5,22+i*11,7,8,wht);
+   icon_rect(ix,iy,sz,70,52,16,6,wht);
+   break;
+  case APP_SECURITY: /* scudo con spunta */
+   {const int sw[6]={52,52,50,44,32,16};
+    for(int i=0;i<6;i++)icon_rect(ix,iy,sz,50-sw[i]/2,12+i*12,sw[i],12,wht);}
+   for(int i=0;i<3;i++)icon_rect(ix,iy,sz,34+i*7,44+i*7,9,8,0xFF453A);
+   for(int i=0;i<4;i++)icon_rect(ix,iy,sz,52+i*6,58-i*9,9,8,0xFF453A);
+   break;
+  case APP_EMU: /* gamepad */
+   rrect(back,ix+sz*14/100,iy+sz*30/100,sz*72/100,sz*42/100,sz*18/100,wht);
+   icon_rect(ix,iy,sz,28,44,16,7,dark);icon_rect(ix,iy,sz,32,38,7,20,dark);
+   icon_dot(ix,iy,sz,66,42,6,0xFF453A);icon_dot(ix,iy,sz,78,54,6,0x2E9BE6);
+   icon_dot(ix,iy,sz,54,54,6,0x34C759);icon_dot(ix,iy,sz,66,64,6,0xF5C542);
+   break;
+  case APP_SETTINGS: /* ingranaggio */
+   for(int i=0;i<8;i++){
+    int a=i*45;int dx=0,dy=0;
+    if(a==0){dx=30;}else if(a==45){dx=21;dy=21;}else if(a==90){dy=30;}
+    else if(a==135){dx=-21;dy=21;}else if(a==180){dx=-30;}
+    else if(a==225){dx=-21;dy=-21;}else if(a==270){dy=-30;}else{dx=21;dy=-21;}
+    icon_rect(ix,iy,sz,44+dx,44+dy,12,12,wht);
+   }
+   icon_dot(ix,iy,sz,50,50,24,wht);
+   icon_dot(ix,iy,sz,50,50,11,app_colors[APP_SETTINGS]);
+   break;
+  default: /* Info: cerchio con i */
+   icon_dot(ix,iy,sz,50,50,34,wht);
+   icon_dot(ix,iy,sz,50,50,27,app_colors[APP_INFO]);
+   icon_dot(ix,iy,sz,50,34,6,wht);
+   icon_rect(ix,iy,sz,46,46,8,26,wht);
+   break;
+ }
+}
+
+static int s_ends(const char*s,const char*suf);
+/* App/giochi scaricati: l'icona viene trasformata nello stile Grafite
+   (quadrato arrotondato, simbolo bianco, colore per tipo di file). */
+static void draw_file_icon(const char*name,int ix,int iy,int sz){
+ uint32_t bg=0x3A4656;int kind=0; /* 0 file 1 gioco 2 mac 3 win 4 linux 5 testo 6 bin */
+ if(s_ends(name,".ch8")){bg=0xFF9F0A;kind=1;}
+ else if(s_ends(name,".nds")){bg=0xFF453A;kind=1;}
+ else if(s_ends(name,".3ds")||s_ends(name,".cia")){bg=0x00C7BE;kind=1;}
+ else if(s_ends(name,".gba")){bg=0xBF5AF2;kind=1;}
+ else if(s_ends(name,".gb")||s_ends(name,".gbc")){bg=0x34C759;kind=1;}
+ else if(s_ends(name,".nes")||s_ends(name,".sfc")||s_ends(name,".smc")){bg=0x8E8E93;kind=1;}
+ else if(s_ends(name,".iso")||s_ends(name,".cue")){bg=0x5E5CE6;kind=1;}
+ else if(s_ends(name,".app")||s_ends(name,".dmg")){bg=0x2E9BE6;kind=2;}
+ else if(s_ends(name,".exe")||s_ends(name,".msi")){bg=0x0A84FF;kind=3;}
+ else if(s_ends(name,".elf")||s_ends(name,".AppImage")){bg=0xFF9F0A;kind=4;}
+ else if(s_ends(name,".txt")||s_ends(name,".md")){bg=0xF2F2F7;kind=5;}
+ else if(s_ends(name,".bin")){bg=0x48484A;kind=6;}
+ rrect(back,ix,iy,sz,sz,sz/4,bg);
+ rect_alpha(back,ix+sz/8,iy+sz/10,sz*3/4,sz/5,C_WHITE,55);
+ if(kind==1){ /* gamepad */
+  rrect(back,ix+sz*14/100,iy+sz*30/100,sz*72/100,sz*42/100,sz*18/100,C_WHITE);
+  icon_rect(ix,iy,sz,28,44,16,7,0x1B2027);icon_rect(ix,iy,sz,32,38,7,20,0x1B2027);
+  icon_dot(ix,iy,sz,70,46,7,bg);icon_dot(ix,iy,sz,58,58,7,bg);
+ }else if(kind==2){ /* finestra Mac */
+  icon_rect(ix,iy,sz,22,24,56,52,C_WHITE);
+  icon_dot(ix,iy,sz,32,34,5,0xFF453A);icon_dot(ix,iy,sz,46,34,5,0xF5C542);
+  icon_rect(ix,iy,sz,30,50,40,6,0x2E9BE6);icon_rect(ix,iy,sz,30,62,28,6,0x8E8E93);
+ }else if(kind==3){ /* quattro riquadri Windows */
+  icon_rect(ix,iy,sz,24,24,24,24,C_WHITE);icon_rect(ix,iy,sz,52,24,24,24,C_WHITE);
+  icon_rect(ix,iy,sz,24,52,24,24,C_WHITE);icon_rect(ix,iy,sz,52,52,24,24,C_WHITE);
+ }else if(kind==4){ /* pinguino stilizzato */
+  icon_dot(ix,iy,sz,50,52,30,0x1B2027);
+  icon_dot(ix,iy,sz,50,60,18,C_WHITE);
+  icon_dot(ix,iy,sz,42,40,5,C_WHITE);icon_dot(ix,iy,sz,58,40,5,C_WHITE);
+  icon_rect(ix,iy,sz,44,48,12,6,0xFF9F0A);
+ }else if(kind==5){
+  for(int i=0;i<4;i++)icon_rect(ix,iy,sz,28,26+i*14,44-(i==3?14:0),6,0x8E8E93);
+ }else if(kind==6){ /* chip */
+  icon_rect(ix,iy,sz,30,30,40,40,C_WHITE);
+  icon_rect(ix,iy,sz,42,42,16,16,0x48484A);
+  for(int i=0;i<3;i++){icon_rect(ix,iy,sz,34+i*14,16,6,14,C_WHITE);
+                       icon_rect(ix,iy,sz,34+i*14,70,6,14,C_WHITE);}
+ }else{
+  icon_rect(ix,iy,sz,28,20,44,60,C_WHITE);
+  icon_rect(ix,iy,sz,28,20,44,10,0x8E8E93);
+ }
+}
 static void app_finder(Window*w){
  int x=w->x,y=w->y+30;
  rect(back,x,y,150,w->h-30,0x1A2029); vline(back,x+150,y,w->h-30,C_BORDER);
@@ -271,10 +387,12 @@ static void app_finder(Window*w){
  }
  text_bold(back,finder_side[finder_folder],x+170,y+14,C_TEXT);
  for(int i=0;i<9&&finder_files[finder_folder][i];i++){
-  int iy=y+44+i*38;
-  rrect(back,x+170,iy,34,28,6,finder_folder==1?app_colors[i]:0x3A4656);
-  text_center(back,finder_folder==1?app_glyph[i]:"",x+187,iy+10,C_WHITE);
-  text(back,finder_files[finder_folder][i],x+216,iy+10,C_TEXT);
+  int iy=y+44+i*32;
+  if(finder_folder==1){
+   rrect(back,x+170,iy,34,26,6,app_colors[i]);
+   draw_app_icon(i,x+174,iy,26);
+  }else draw_file_icon(finder_files[finder_folder][i],x+174,iy,26);
+  text(back,finder_files[finder_folder][i],x+216,iy+9,C_TEXT);
  }
  text(back,"Filesystem in memoria (alfa)",x+170,y+w->h-52,C_MUTED);
 }
@@ -452,7 +570,7 @@ static const uint8_t chip_font[80]={
  0xF0,0x90,0xF0,0x10,0xF0,0xF0,0x90,0xF0,0x90,0x90,0xE0,0x90,0xE0,0x90,0xE0,
  0xF0,0x80,0x80,0x80,0xF0,0xE0,0x90,0x90,0x90,0xE0,0xF0,0x80,0xF0,0x80,0xF0,
  0xF0,0x80,0xF0,0x80,0x80};
-static int s_ends(const char*s,const char*suf){
+int s_ends(const char*s,const char*suf){
  int a=s_len(s),b=s_len(suf);if(b>a)return 0;
  for(int i=0;i<b;i++){char ca=s[a-b+i],cb=suf[i];
   if(ca>='A'&&ca<='Z')ca+=32;
@@ -544,7 +662,8 @@ static void chip_step(void){
 static void app_emu(Window*w){
  int x=w->x+18,y=w->y+48;char line[96];
  s_copy(line,emu_rom,96);s_cat(line,"  -  ",96);s_cat(line,emu_console,96);
- text_bold(back,line,x,y,C_TEXT);y+=24;
+ draw_file_icon(emu_rom,x,y-8,32);
+ text_bold(back,line,x+42,y,C_TEXT);y+=32;
  if(emu_supported){
   if(!emu_started)chip_reset();
   for(int i=0;i<12;i++)chip_step();
@@ -666,8 +785,7 @@ static void draw_dock(void){
   rect_alpha(back,ix+3,iy+4,sz,sz,C_BLACK,90);
   rrect(back,ix,iy,sz,sz,12,app_colors[i]);
   rect_alpha(back,ix+5,iy+4,sz-10,10,C_WHITE,55);
-  if(s_len(app_glyph[i])>1)text_center(back,app_glyph[i],ix+sz/2,iy+sz/2-4,C_WHITE);
-  else text_big_center(back,app_glyph[i],ix+sz/2,iy+sz/2-8,C_WHITE);
+  draw_app_icon(i,ix,iy,sz);
   if(wins[i].open)circle(back,dx+8+i*item+24,dy+DOCK_H-6,2,C_WHITE);
   if(i==hov){
    int tw=s_len(app_names[i])*8+16;
@@ -844,6 +962,10 @@ static void term_command(char*cmd){
  }else if(s_eq(cmd,"dado")){
   roll_dice();fmt_int(num,dice_value);
   s_copy(line,"Dado: ",96);s_cat(line,num,96);term_print(line);
+ }else if(s_eq(cmd,"download")){
+  finder_folder=3;open_app(APP_FINDER);term_print("Finder: Download");
+ }else if(s_eq(cmd,"applicazioni")){
+  finder_folder=1;open_app(APP_FINDER);term_print("Finder: Applicazioni");
  }else if(s_eq(cmd,"pulisci")){
   term_count=0;
  }else if(s_eq(cmd,"blocca")){
@@ -866,7 +988,7 @@ static void app_click(int app,int rx,int ry){
    int i=(ry-30-36+5)/34;
    if(ry>=30+31&&i>=0&&i<5)finder_folder=i;
   }else{
-   int i=(ry-30-44)/38;
+   int i=(ry-30-44)/32;
    if(ry>=30+44&&i>=0&&i<9&&finder_files[finder_folder][i]){
     if(finder_folder==1)open_app(i);
     else if(finder_folder==3){
