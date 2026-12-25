@@ -62,7 +62,9 @@ static const Theme themes[4]={
 };
 static const char *theme_names[4]={"Grafite","Oceano","Tramonto","Foresta"};
 static int theme_idx=0;
-static uint32_t accent(void){return themes[theme_idx].accent;}
+static int accent_idx=-1; /* -1 = colore del tema */
+static const uint32_t accent_colors[5]={0x2E9BE6,0x34C759,0xFF9F0A,0xFF6482,0x5E5CE6};
+static uint32_t accent(void){return accent_idx>=0?accent_colors[accent_idx]:themes[theme_idx].accent;}
 
 static void px(uint32_t*fb,int x,int y,uint32_t c){if(x>=0&&x<W&&y>=0&&y<H)fb[y*W+x]=c;}
 static uint32_t blend(uint32_t dst,uint32_t src,int a){
@@ -182,10 +184,10 @@ static void date_string(char*out){
 }
 
 /* ---------- app e finestre ---------- */
-enum{APP_FINDER=0,APP_TERMINAL,APP_NOTES,APP_MONITOR,APP_SECURITY,APP_SETTINGS,APP_INFO,APP_COUNT};
-static const char*app_names[APP_COUNT]={"Finder","Terminale","Note","Monitor","Sicurezza","Impostazioni","Info"};
-static const char*app_glyph[APP_COUNT]={"F",">_","N","M","!","S","i"};
-static const uint32_t app_colors[APP_COUNT]={0x2E9BE6,0x22272E,0xF5C542,0x34C759,0xFF453A,0x8E8E93,0x5E5CE6};
+enum{APP_FINDER=0,APP_TERMINAL,APP_NOTES,APP_CALC,APP_MONITOR,APP_SECURITY,APP_EMU,APP_SETTINGS,APP_INFO,APP_COUNT};
+static const char*app_names[APP_COUNT]={"Finder","Terminale","Note","Calcolatrice","Monitor","Sicurezza","Emulatore","Impostazioni","Info"};
+static const char*app_glyph[APP_COUNT]={"F",">_","N","=","M","!","E","S","i"};
+static const uint32_t app_colors[APP_COUNT]={0x2E9BE6,0x22272E,0xF5C542,0xFF9F0A,0x34C759,0xFF453A,0xBF5AF2,0x8E8E93,0x5E5CE6};
 
 typedef struct{int x,y,w,h,open,minimized,maximized,px,py,pw,ph;} Window;
 static Window wins[APP_COUNT];
@@ -218,8 +220,10 @@ static void init_windows(void){
  wins[APP_FINDER]=(Window){56,58,580,384,1,0,0,0,0,0,0};
  wins[APP_TERMINAL]=(Window){462,356,504,302,1,0,0,0,0,0,0};
  wins[APP_NOTES]=(Window){150,110,480,340,0,0,0,0,0,0,0};
+ wins[APP_CALC]=(Window){640,110,300,392,0,0,0,0,0,0,0};
  wins[APP_MONITOR]=(Window){560,84,400,330,0,0,0,0,0,0,0};
  wins[APP_SECURITY]=(Window){252,84,520,392,0,0,0,0,0,0,0};
+ wins[APP_EMU]=(Window){240,70,544,430,0,0,0,0,0,0,0};
  wins[APP_SETTINGS]=(Window){300,120,440,360,0,0,0,0,0,0,0};
  wins[APP_INFO]=(Window){330,130,380,330,0,0,0,0,0,0,0};
  bring_front(APP_TERMINAL);
@@ -228,12 +232,12 @@ static void init_windows(void){
 /* Finder: filesystem in memoria, primo passo verso un vero filesystem. */
 static int finder_folder=0;
 static const char*finder_side[5]={"Recenti","Applicazioni","Documenti","Download","Sistema"};
-static const char*finder_files[5][7]={
- {"Leggimi.txt","Roadmap.txt","Grafite OS alfa 0.1","Terminale",0,0,0},
- {"Finder","Terminale","Note","Monitor","Sicurezza","Impostazioni","Info"},
- {"Leggimi.txt","Roadmap.txt","Idee.txt",0,0,0,0},
- {"(vuoto)",0,0,0,0,0,0},
- {"kernel.bin","driver: tastiera PS/2","driver: mouse PS/2","driver: framebuffer","firewall: attivo","compatibilita': in arrivo",0},
+static const char*finder_files[5][9]={
+ {"Leggimi.txt","Roadmap.txt","Grafite OS alfa 0.1","Terminale",0,0,0,0,0},
+ {"Finder","Terminale","Note","Calcolatrice","Monitor","Sicurezza","Emulatore","Impostazioni","Info"},
+ {"Leggimi.txt","Roadmap.txt","Idee.txt",0,0,0,0,0,0},
+ {"Grafite.ch8","Gioco.nds","Gioco.3ds","Gioco.gba","Gioco.gb","Gioco.nes",0,0,0},
+ {"kernel.bin","driver: tastiera PS/2","driver: mouse PS/2","driver: framebuffer","firewall: attivo","privacy: no tracciamento","emulatore: CHIP-8 attivo","core DS/3DS: in arrivo",0},
 };
 
 /* Terminale */
@@ -266,7 +270,7 @@ static void app_finder(Window*w){
   text(back,finder_side[i],x+16,iy,i==finder_folder?C_WHITE:C_TEXT);
  }
  text_bold(back,finder_side[finder_folder],x+170,y+14,C_TEXT);
- for(int i=0;i<7&&finder_files[finder_folder][i];i++){
+ for(int i=0;i<9&&finder_files[finder_folder][i];i++){
   int iy=y+44+i*38;
   rrect(back,x+170,iy,34,28,6,finder_folder==1?app_colors[i]:0x3A4656);
   text_center(back,finder_folder==1?app_glyph[i]:"",x+187,iy+10,C_WHITE);
@@ -300,6 +304,45 @@ static void bar(int x,int y,int w,int pct,uint32_t c){
  if(pct<0)pct=0;
  if(pct>100)pct=100;
  rrect(back,x,y,w,12,6,C_BORDER); if(pct>0)rrect(back,x,y,w*pct/100,12,6,c);
+}
+
+/* Calcolatrice vera, interi */
+static int calc_value=0,calc_acc=0,calc_fresh=1;
+static char calc_op=0;
+static void calc_apply(void){
+ if(calc_op=='+')calc_acc+=calc_value;
+ else if(calc_op=='-')calc_acc-=calc_value;
+ else if(calc_op=='*')calc_acc*=calc_value;
+ else if(calc_op=='/')calc_acc=calc_value?calc_acc/calc_value:0;
+ else calc_acc=calc_value;
+}
+static void calc_key(char c){
+ if(c>='0'&&c<='9'){
+  if(calc_fresh){calc_value=0;calc_fresh=0;}
+  if(calc_value<100000000)calc_value=calc_value*10+(c-'0');
+ }else if(c=='+'||c=='-'||c=='*'||c=='/'){
+  if(!calc_fresh)calc_apply();
+  calc_value=calc_acc;calc_op=c;calc_fresh=1;
+ }else if(c=='='){
+  calc_apply();calc_value=calc_acc;calc_op=0;calc_fresh=1;
+ }else if(c=='C'){
+  calc_value=0;calc_acc=0;calc_op=0;calc_fresh=1;
+ }
+}
+static const char*calc_rows[4]={"789/","456*","123-","0C+="};
+static void app_calc(Window*w){
+ int x=w->x+18,y=w->y+48;char num[16];
+ rrect(back,x,y,w->w-36,52,10,0x0D1117);
+ fmt_int(num,calc_value);
+ text_big(back,num,x+w->w-36-s_len(num)*16-14,y+16,C_WHITE);
+ if(calc_op){char o[2]={calc_op,0};text(back,o,x+12,y+20,C_MUTED);}
+ for(int r=0;r<4;r++)for(int c=0;c<4;c++){
+  int bx=x+c*68,by=y+66+r*56;
+  char label[2]={calc_rows[r][c],0};
+  int hov=(mouse_x>=bx&&mouse_x<bx+60&&mouse_y>=by&&mouse_y<by+48);
+  rrect(back,bx,by,60,48,10,hov?blend(accent(),C_WHITE,40):0x2A323E);
+  text_big_center(back,label,bx+30,by+16,C_WHITE);
+ }
 }
 static void app_monitor(Window*w){
  int x=w->x+18,y=w->y+48;char line[96],num[16];
@@ -386,6 +429,143 @@ static void app_security(Window*w){
   text(back,"Esempi didattici: nessun file vero e' stato eseguito.",x,y,C_MUTED);
  }
 }
+
+/* Emulatore nativo: associazione per estensione e doppio click nel Finder.
+   Core giocabile oggi: CHIP-8. Gli altri formati vengono riconosciuti e
+   il core arriva passo passo (GB, NES, GBA, DS, 3DS): niente giochi finti. */
+static char emu_rom[48]="Grafite.ch8";
+static const char*emu_console="CHIP-8";
+static int emu_supported=1;
+static uint8_t chip_mem[4096],chip_v[16],chip_gfx[64*32],chip_keys[16];
+static uint16_t chip_i=0,chip_pc=0x200,chip_stack[16];
+static int chip_sp=0,chip_delay=0,chip_sound=0,emu_started=0;
+static const uint8_t chip_rom[]={
+ 0x00,0xE0,0x60,0x05,0x61,0x05,0xA2,0x30,0xD0,0x15,0x64,0xFF,
+ 0x74,0xFF,0x34,0x00,0x12,0x0C,0xD0,0x15,0x70,0x01,0x30,0x3C,
+ 0x12,0x1C,0x60,0x00,0x71,0x01,0x31,0x1B,0x12,0x08,0x61,0x00,
+ 0x12,0x08,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,
+ 0xF0,0x90,0x90,0x90,0xF0};
+static const uint8_t chip_font[80]={
+ 0xF0,0x90,0x90,0x90,0xF0,0x20,0x60,0x20,0x20,0x70,0xF0,0x10,0xF0,0x80,0xF0,
+ 0xF0,0x10,0xF0,0x10,0xF0,0x90,0x90,0xF0,0x10,0x10,0xF0,0x80,0xF0,0x10,0xF0,
+ 0xF0,0x80,0xF0,0x90,0xF0,0xF0,0x10,0x20,0x40,0x40,0xF0,0x90,0xF0,0x90,0xF0,
+ 0xF0,0x90,0xF0,0x10,0xF0,0xF0,0x90,0xF0,0x90,0x90,0xE0,0x90,0xE0,0x90,0xE0,
+ 0xF0,0x80,0x80,0x80,0xF0,0xE0,0x90,0x90,0x90,0xE0,0xF0,0x80,0xF0,0x80,0xF0,
+ 0xF0,0x80,0xF0,0x80,0x80};
+static int s_ends(const char*s,const char*suf){
+ int a=s_len(s),b=s_len(suf);if(b>a)return 0;
+ for(int i=0;i<b;i++){char ca=s[a-b+i],cb=suf[i];
+  if(ca>='A'&&ca<='Z')ca+=32;
+  if(cb>='A'&&cb<='Z')cb+=32;
+  if(ca!=cb)return 0;}
+ return 1;
+}
+static void chip_reset(void){
+ for(int i=0;i<4096;i++)chip_mem[i]=0;
+ for(int i=0;i<80;i++)chip_mem[i]=chip_font[i];
+ for(unsigned i=0;i<sizeof(chip_rom);i++)chip_mem[0x200+i]=chip_rom[i];
+ for(int i=0;i<16;i++){chip_v[i]=0;chip_keys[i]=0;}
+ for(int i=0;i<64*32;i++)chip_gfx[i]=0;
+ chip_i=0;chip_pc=0x200;chip_sp=0;chip_delay=0;chip_sound=0;emu_started=1;
+}
+static void emu_open_rom(const char*name){
+ s_copy(emu_rom,name,48);emu_supported=0;
+ if(s_ends(name,".ch8")){emu_console="CHIP-8";emu_supported=1;chip_reset();}
+ else if(s_ends(name,".gb")||s_ends(name,".gbc"))emu_console="Game Boy / Color";
+ else if(s_ends(name,".gba"))emu_console="Game Boy Advance";
+ else if(s_ends(name,".nds"))emu_console="Nintendo DS";
+ else if(s_ends(name,".3ds")||s_ends(name,".cia"))emu_console="Nintendo 3DS";
+ else if(s_ends(name,".nes"))emu_console="NES";
+ else if(s_ends(name,".sfc")||s_ends(name,".smc"))emu_console="Super Nintendo";
+ else if(s_ends(name,".iso")||s_ends(name,".cue"))emu_console="Disco console";
+ else emu_console="Formato sconosciuto";
+ serial_write("[emulatore] ");serial_write(emu_rom);serial_write(" -> ");
+ serial_write(emu_console);serial_write(emu_supported?" (core attivo)\n":" (core in arrivo)\n");
+ open_app(APP_EMU);
+}
+static void chip_step(void){
+ uint16_t op=(chip_mem[chip_pc]<<8)|chip_mem[chip_pc+1];
+ int x=(op>>8)&15,y=(op>>4)&15,n=op&15,nn=op&255,nnn=op&4095;
+ chip_pc+=2;
+ switch(op&0xF000){
+  case 0x0000:
+   if(op==0x00E0)for(int i=0;i<64*32;i++)chip_gfx[i]=0;
+   else if(op==0x00EE&&chip_sp>0)chip_pc=chip_stack[--chip_sp];
+   break;
+  case 0x1000:chip_pc=nnn;break;
+  case 0x2000:if(chip_sp<16)chip_stack[chip_sp++]=chip_pc;chip_pc=nnn;break;
+  case 0x3000:if(chip_v[x]==nn)chip_pc+=2;break;
+  case 0x4000:if(chip_v[x]!=nn)chip_pc+=2;break;
+  case 0x5000:if(chip_v[x]==chip_v[y])chip_pc+=2;break;
+  case 0x6000:chip_v[x]=nn;break;
+  case 0x7000:chip_v[x]+=nn;break;
+  case 0x8000:
+   if(n==0)chip_v[x]=chip_v[y];
+   else if(n==1)chip_v[x]|=chip_v[y];
+   else if(n==2)chip_v[x]&=chip_v[y];
+   else if(n==3)chip_v[x]^=chip_v[y];
+   else if(n==4){int r=chip_v[x]+chip_v[y];chip_v[15]=r>255;chip_v[x]=r;}
+   else if(n==5){chip_v[15]=chip_v[x]>=chip_v[y];chip_v[x]-=chip_v[y];}
+   else if(n==6){chip_v[15]=chip_v[x]&1;chip_v[x]>>=1;}
+   else if(n==7){chip_v[15]=chip_v[y]>=chip_v[x];chip_v[x]=chip_v[y]-chip_v[x];}
+   else if(n==0xE){chip_v[15]=(chip_v[x]>>7)&1;chip_v[x]<<=1;}
+   break;
+  case 0x9000:if(chip_v[x]!=chip_v[y])chip_pc+=2;break;
+  case 0xA000:chip_i=nnn;break;
+  case 0xB000:chip_pc=nnn+chip_v[0];break;
+  case 0xC000:chip_v[x]=(uint8_t)(timer_ticks()&nn);break;
+  case 0xD000:{
+   chip_v[15]=0;
+   for(int row=0;row<n;row++){
+    uint8_t bits=chip_mem[chip_i+row];
+    for(int col=0;col<8;col++)if(bits&(0x80>>col)){
+     int px=(chip_v[x]+col)%64,py=(chip_v[y]+row)%32;
+     if(chip_gfx[py*64+px])chip_v[15]=1;
+     chip_gfx[py*64+px]^=1;
+    }
+   }
+   break;}
+  case 0xE000:
+   if(nn==0x9E&&chip_keys[chip_v[x]&15])chip_pc+=2;
+   else if(nn==0xA1&&!chip_keys[chip_v[x]&15])chip_pc+=2;
+   break;
+  case 0xF000:
+   if(nn==0x07)chip_v[x]=chip_delay;
+   else if(nn==0x15)chip_delay=chip_v[x];
+   else if(nn==0x18)chip_sound=chip_v[x];
+   else if(nn==0x1E)chip_i+=chip_v[x];
+   else if(nn==0x29)chip_i=(chip_v[x]&15)*5;
+   else if(nn==0x33){chip_mem[chip_i]=chip_v[x]/100;chip_mem[chip_i+1]=(chip_v[x]/10)%10;chip_mem[chip_i+2]=chip_v[x]%10;}
+   else if(nn==0x55)for(int i=0;i<=x;i++)chip_mem[chip_i+i]=chip_v[i];
+   else if(nn==0x65)for(int i=0;i<=x;i++)chip_v[i]=chip_mem[chip_i+i];
+   break;
+ }
+}
+static void app_emu(Window*w){
+ int x=w->x+18,y=w->y+48;char line[96];
+ s_copy(line,emu_rom,96);s_cat(line,"  -  ",96);s_cat(line,emu_console,96);
+ text_bold(back,line,x,y,C_TEXT);y+=24;
+ if(emu_supported){
+  if(!emu_started)chip_reset();
+  for(int i=0;i<12;i++)chip_step();
+  if(chip_delay>0)chip_delay--;
+  if(chip_sound>0)chip_sound--;
+  int sx=x+12,sy=y,scale=7;
+  rrect(back,sx-8,sy-8,64*scale+16,32*scale+16,10,0x0D1117);
+  for(int py=0;py<32;py++)for(int px=0;px<64;px++)
+   if(chip_gfx[py*64+px])rect(back,sx+px*scale,sy+py*scale,scale-1,scale-1,0x7EE787);
+  y+=32*scale+24;
+  text(back,"Core CHIP-8 attivo. Tasti: 1234 QWER ASDF ZXCV",x,y,C_MUTED);
+ }else{
+  text(back,"Formato riconosciuto dal sistema.",x,y,C_TEXT);y+=22;
+  text(back,"Il core di questa console non e' ancora pronto:",x,y,C_MUTED);y+=18;
+  text(back,"arriva passo passo, senza giochi finti.",x,y,C_MUTED);y+=30;
+  text_bold(back,"Ordine dei core",x,y,C_TEXT);y+=22;
+  text(back,"CHIP-8 attivo  ->  Game Boy  ->  NES  ->  GBA",x,y,C_MUTED);y+=18;
+  text(back,"->  Nintendo DS  ->  Nintendo 3DS",x,y,C_MUTED);y+=30;
+  text(back,"Prova ora Grafite.ch8 in Download con doppio click.",x,y,0x7EE787);
+ }
+}
 static void app_settings(Window*w){
  int x=w->x+18,y=w->y+48;
  text_bold(back,"Sfondo",x,y,C_TEXT);y+=22;
@@ -405,6 +585,13 @@ static void app_settings(Window*w){
  button(x,y,150,34,"Blocca schermo",hov);
  int hov2=(mouse_x>x+166&&mouse_x<x+316&&mouse_y>y&&mouse_y<y+34);
  button(x+166,y,150,34,"Info su Grafite",hov2);
+ y+=50;
+ text_bold(back,"Colore accento",x,y,C_TEXT);
+ for(int i=0;i<5;i++){
+  circle(back,x+12+i*44,y+32,12,accent_colors[i]);
+  if(i==accent_idx)circle(back,x+12+i*44,y+32,4,C_WHITE);
+ }
+ text(back,"Tema",x+236,y+28,accent_idx<0?C_TEXT:C_MUTED);
 }
 static void app_info(Window*w){
  int cx=w->x+w->w/2,y=w->y+52;
@@ -416,7 +603,7 @@ static void app_info(Window*w){
  fmt_int(num,W);s_copy(line,"Schermo ",96);s_cat(line,num,96);s_cat(line,"x",96);
  fmt_int(num,H);s_cat(line,num,96);s_cat(line," - kernel x86 32 bit",96);
  text_center(back,line,cx,y+146,C_MUTED);
- text_center(back,"Desktop stile macOS, OS da zero.",cx,y+168,C_MUTED);
+ text_center(back,"Niente pubblicita', account o tracciamento.",cx,y+168,C_MUTED);
  text_center(back,"App Linux / Windows / Mac:",cx,y+196,C_TEXT);
  text_center(back,"processi e caricatori in arrivo,",cx,y+212,C_MUTED);
  text_center(back,"un passo alla volta (ROADMAP.md).",cx,y+228,C_MUTED);
@@ -426,8 +613,10 @@ static void draw_app_content(int app,Window*w){
   case APP_FINDER:app_finder(w);break;
   case APP_TERMINAL:app_terminal(w);break;
   case APP_NOTES:app_notes(w);break;
+  case APP_CALC:app_calc(w);break;
   case APP_MONITOR:app_monitor(w);break;
   case APP_SECURITY:app_security(w);break;
+  case APP_EMU:app_emu(w);break;
   case APP_SETTINGS:app_settings(w);break;
   case APP_INFO:app_info(w);break;
  }
@@ -507,6 +696,22 @@ static void draw_menubar(void){
   text(back,"Riavvia...",24,MENUBAR_H+78,C_TEXT);
  }
 }
+static int dice_value=6;
+static void roll_dice(void){
+ dice_value=(int)(timer_ticks()%6)+1;
+ serial_write("[widget] dado: ");char n[4];fmt_int(n,dice_value);serial_write(n);serial_write("\n");
+}
+static void draw_widget(void){
+ int x=24,y=H-196;
+ rect_alpha(back,x,y,154,96,C_BLACK,90);
+ rrect(back,x,y,154,96,14,0x1B2027);
+ text(back,"Widget dado",x+14,y+12,C_MUTED);
+ char num[4];fmt_int(num,dice_value);
+ rrect(back,x+14,y+32,44,44,10,accent());
+ text_big_center(back,num,x+36,y+46,C_WHITE);
+ text(back,"Clicca per",x+70,y+40,C_TEXT);
+ text(back,"tirare",x+70,y+56,C_TEXT);
+}
 static void draw_desktop_icons(void){
  const char*names[2]={"Grafite HD","Documenti"};
  for(int i=0;i<2;i++){
@@ -519,6 +724,7 @@ static void draw_desktop_icons(void){
 static void draw_desktop(void){
  memcpy(back,bg,W*H*4);
  draw_desktop_icons();
+ draw_widget();
  for(int i=0;i<APP_COUNT;i++)draw_window(zorder[i]);
  draw_menubar();
  draw_dock();
@@ -599,7 +805,8 @@ static void term_command(char*cmd){
   s_cat(line," - kernel x86 32 bit",96);term_print(line);
   fmt_uint(num,ram_kb/1024);s_copy(line,"RAM: ",96);s_cat(line,num,96);s_cat(line," MB",96);term_print(line);
  }else if(s_eq(cmd,"app")){
-  term_print("Finder Terminale Note Monitor Sicurezza Impostazioni Info");
+  term_print("Finder Terminale Note Calcolatrice Monitor");
+  term_print("Sicurezza Emulatore Impostazioni Info");
  }else if(s_starts(cmd,"apri ")){
   const char*name=cmd+5;int found=-1;
   for(int i=0;i<APP_COUNT;i++){
@@ -634,6 +841,9 @@ static void term_command(char*cmd){
   else if(s_eq(cmd,"firewall off"))firewall_on=0;
   serial_write(firewall_on?"[sicurezza] firewall attivo\n":"[sicurezza] firewall disattivo\n");
   term_print(firewall_on?"Firewall attivo.":"Firewall disattivo.");
+ }else if(s_eq(cmd,"dado")){
+  roll_dice();fmt_int(num,dice_value);
+  s_copy(line,"Dado: ",96);s_cat(line,num,96);term_print(line);
  }else if(s_eq(cmd,"pulisci")){
   term_count=0;
  }else if(s_eq(cmd,"blocca")){
@@ -657,14 +867,24 @@ static void app_click(int app,int rx,int ry){
    if(ry>=30+31&&i>=0&&i<5)finder_folder=i;
   }else{
    int i=(ry-30-44)/38;
-   if(ry>=30+44&&i>=0&&i<7&&finder_files[finder_folder][i]){
+   if(ry>=30+44&&i>=0&&i<9&&finder_files[finder_folder][i]){
     if(finder_folder==1)open_app(i);
+    else if(finder_folder==3){
+     static int last_file=-1;static uint32_t last_tick=0;
+     uint32_t now=timer_ticks();
+     if(last_file==i&&now-last_tick<60){emu_open_rom(finder_files[finder_folder][i]);last_file=-1;}
+     else{last_file=i;last_tick=now;}
+    }
     else if(s_starts(finder_files[finder_folder][i],"Leggimi")||
             s_starts(finder_files[finder_folder][i],"Roadmap")||
             s_starts(finder_files[finder_folder][i],"Idee"))open_app(APP_NOTES);
     else if(s_starts(finder_files[finder_folder][i],"Terminale"))open_app(APP_TERMINAL);
    }
   }
+ }else if(app==APP_CALC){
+  int col=(rx-18)/68,row=(ry-114)/56;
+  if(rx>=18&&col>=0&&col<4&&(rx-18)%68<60&&ry>=114&&row>=0&&row<4&&(ry-114)%56<48)
+   calc_key(calc_rows[row][col]);
  }else if(app==APP_SECURITY){
   /* pulsante firewall: y contenuto 48+48, x a destra */
   if(ry>=96&&ry<130&&rx>=w->w-148&&rx<w->w-18){
@@ -686,6 +906,11 @@ static void app_click(int app,int rx,int ry){
   if(ry>=by&&ry<by+34){
    if(rx>=18&&rx<168)lock_screen();
    else if(rx>=184&&rx<334)open_app(APP_INFO);
+  }
+  if(ry>=by+62&&ry<by+98){
+   int i=(rx-18)/44;
+   if(rx>=18&&i>=0&&i<5&&(rx-18)%44<24)accent_idx=i;
+   else if(rx>=246&&rx<286)accent_idx=-1;
   }
  }
  (void)w;
@@ -734,6 +959,8 @@ static void handle_click(int mx,int my){
    return;
   }
  }
+ /* widget dado */
+ if(mx>=24&&mx<178&&my>=H-196&&my<H-100){roll_dice();return;}
  /* icone desktop */
  if(mx>=W-96&&mx<W-24){
   if(my>=48&&my<132){finder_folder=4;open_app(APP_FINDER);}
@@ -753,6 +980,13 @@ static void handle_key_desktop(int c){
    term_print(line);term_command(term_input);term_len=0;term_input[0]=0;
   }else if(c==KEY_BACK){if(term_len>0)term_input[--term_len]=0;}
   else if(c>=32&&c<127&&term_len<60){term_input[term_len++]=c;term_input[term_len]=0;}
+ }else if(focused_app==APP_CALC){
+  if(c==KEY_ENTER)calc_key('=');
+  else if(c==KEY_BACK)calc_key('C');
+  else if(c>=32&&c<127)calc_key((char)c);
+ }else if(focused_app==APP_EMU){
+  const char*keys="1234qwerasdfzxcv";
+  for(int i=0;i<16;i++)if(c==keys[i])chip_keys[i]=1;
  }else if(focused_app==APP_NOTES){
   if(c==KEY_BACK){if(note_len>0)note_text[--note_len]=0;}
   else if((c==KEY_ENTER||(c>=32&&c<127))&&note_len<1000){

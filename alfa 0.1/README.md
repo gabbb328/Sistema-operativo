@@ -23,7 +23,7 @@ make clean
   rosso/giallo/verde, trascinamento dalla barra del titolo, Tab per passare
   da una finestra all'altra.
 - App interne: Finder (filesystem in memoria), Terminale (`aiuto` per i
-  comandi), Note, Monitor con dati veri di sistema, Impostazioni, Info.
+  comandi), Note, Calcolatrice, Monitor con dati veri di sistema, Impostazioni, Info.
 - Timer, log di boot su porta seriale, schermata di panic in caso di
   eccezione CPU.
 

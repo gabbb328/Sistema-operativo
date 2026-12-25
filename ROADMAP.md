@@ -31,6 +31,13 @@ framebuffer, due finestre incorporate nel kernel, setup e blocco schermo.
 
 ## Prossimi passi
 
+### Emulatore nativo (in alfa 0.1)
+- Doppio click in Finder/Download riconosce .ch8, .gb/.gbc, .gba, .nds,
+  .3ds/.cia, .nes, .sfc/.smc, .iso/.cue e apre l'app Emulatore.
+- Core giocabile: CHIP-8. Core successivi in ordine: Game Boy, NES, GBA,
+  Nintendo DS, Nintendo 3DS. Servono filesystem e caricamento ROM vere
+  da disco prima di poter giocare file scaricati.
+
 ### alfa 0.2 — fondamenta moderne
 - Passaggio a x86_64 (long mode) e avvio UEFI oltre a GRUB.
 - Memoria fisica vera (mappa Multiboot/UEFI), paging completo, heap con free.
