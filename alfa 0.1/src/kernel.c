@@ -182,10 +182,10 @@ static void date_string(char*out){
 }
 
 /* ---------- app e finestre ---------- */
-enum{APP_FINDER=0,APP_TERMINAL,APP_NOTES,APP_MONITOR,APP_SETTINGS,APP_INFO,APP_COUNT};
-static const char*app_names[APP_COUNT]={"Finder","Terminale","Note","Monitor","Impostazioni","Info"};
-static const char*app_glyph[APP_COUNT]={"F",">_","N","M","S","i"};
-static const uint32_t app_colors[APP_COUNT]={0x2E9BE6,0x22272E,0xF5C542,0x34C759,0x8E8E93,0x5E5CE6};
+enum{APP_FINDER=0,APP_TERMINAL,APP_NOTES,APP_MONITOR,APP_SECURITY,APP_SETTINGS,APP_INFO,APP_COUNT};
+static const char*app_names[APP_COUNT]={"Finder","Terminale","Note","Monitor","Sicurezza","Impostazioni","Info"};
+static const char*app_glyph[APP_COUNT]={"F",">_","N","M","!","S","i"};
+static const uint32_t app_colors[APP_COUNT]={0x2E9BE6,0x22272E,0xF5C542,0x34C759,0xFF453A,0x8E8E93,0x5E5CE6};
 
 typedef struct{int x,y,w,h,open,minimized,maximized,px,py,pw,ph;} Window;
 static Window wins[APP_COUNT];
@@ -219,6 +219,7 @@ static void init_windows(void){
  wins[APP_TERMINAL]=(Window){462,356,504,302,1,0,0,0,0,0,0};
  wins[APP_NOTES]=(Window){150,110,480,340,0,0,0,0,0,0,0};
  wins[APP_MONITOR]=(Window){560,84,400,330,0,0,0,0,0,0,0};
+ wins[APP_SECURITY]=(Window){252,84,520,392,0,0,0,0,0,0,0};
  wins[APP_SETTINGS]=(Window){300,120,440,360,0,0,0,0,0,0,0};
  wins[APP_INFO]=(Window){330,130,380,330,0,0,0,0,0,0,0};
  bring_front(APP_TERMINAL);
@@ -227,12 +228,12 @@ static void init_windows(void){
 /* Finder: filesystem in memoria, primo passo verso un vero filesystem. */
 static int finder_folder=0;
 static const char*finder_side[5]={"Recenti","Applicazioni","Documenti","Download","Sistema"};
-static const char*finder_files[5][6]={
- {"Leggimi.txt","Roadmap.txt","Grafite OS alfa 0.1","Terminale",0,0},
- {"Finder","Terminale","Note","Monitor","Impostazioni","Info"},
- {"Leggimi.txt","Roadmap.txt","Idee.txt",0,0,0},
- {"(vuoto)",0,0,0,0,0},
- {"kernel.bin","driver: tastiera PS/2","driver: mouse PS/2","driver: framebuffer","compatibilita': in arrivo",0},
+static const char*finder_files[5][7]={
+ {"Leggimi.txt","Roadmap.txt","Grafite OS alfa 0.1","Terminale",0,0,0},
+ {"Finder","Terminale","Note","Monitor","Sicurezza","Impostazioni","Info"},
+ {"Leggimi.txt","Roadmap.txt","Idee.txt",0,0,0,0},
+ {"(vuoto)",0,0,0,0,0,0},
+ {"kernel.bin","driver: tastiera PS/2","driver: mouse PS/2","driver: framebuffer","firewall: attivo","compatibilita': in arrivo",0},
 };
 
 /* Terminale */
@@ -265,7 +266,7 @@ static void app_finder(Window*w){
   text(back,finder_side[i],x+16,iy,i==finder_folder?C_WHITE:C_TEXT);
  }
  text_bold(back,finder_side[finder_folder],x+170,y+14,C_TEXT);
- for(int i=0;i<6&&finder_files[finder_folder][i];i++){
+ for(int i=0;i<7&&finder_files[finder_folder][i];i++){
   int iy=y+44+i*38;
   rrect(back,x+170,iy,34,28,6,finder_folder==1?app_colors[i]:0x3A4656);
   text_center(back,finder_folder==1?app_glyph[i]:"",x+187,iy+10,C_WHITE);
@@ -330,6 +331,61 @@ static void button(int x,int y,int w,int h,const char*label,int hover){
  rrect(back,x,y,w,h,8,hover?blend(accent(),C_WHITE,40):accent());
  text_center(back,label,x+w/2,y+(h-8)/2,C_WHITE);
 }
+
+/* Centro Sicurezza difensivo: firewall, password, scansione file in
+   memoria con esempi didattici di file travestiti (icona JPG, nome di
+   sistema) messi in quarantena. Nessuna funzione offensiva. */
+static int firewall_on=1;
+static int scan_done=0;
+static int password_score(void){
+ int len=s_len(password),score=len*8,digit=0,upper=0,lower=0,sym=0;
+ for(int i=0;i<len;i++){char c=password[i];
+  if(c>='0'&&c<='9')digit=1;
+  else if(c>='A'&&c<='Z')upper=1;
+  else if(c>='a'&&c<='z')lower=1;
+  else sym=1;}
+ score+=(digit+upper+lower+sym)*12;
+ if(len>=12)score+=16;
+ return score>100?100:score;
+}
+static void run_scan(void){
+ scan_done=1;
+ serial_write("[sicurezza] scansione completata: 2 file sospetti in quarantena (esempi)\n");
+}
+static void app_security(Window*w){
+ int x=w->x+18,y=w->y+48;char line[96],num[16];
+ circle(back,x+16,y+14,16,firewall_on?0x34C759:0xFF453A);
+ text_bold(back,"!",x+13,y+10,C_WHITE);
+ text_bold(back,firewall_on?"Protezione attiva":"Attenzione: firewall spento",x+44,y+2,C_TEXT);
+ text(back,"Centro Sicurezza difensivo di Grafite OS",x+44,y+20,C_MUTED);
+ y+=48;
+ text_bold(back,"Firewall",x,y,C_TEXT);
+ text(back,firewall_on?"Attivo: connessioni in entrata bloccate":"Disattivo",x,y+18,firewall_on?C_MUTED:0xFF9F0A);
+ int hov=(mouse_x>w->x+w->w-148&&mouse_x<w->x+w->w-18&&mouse_y>y&&mouse_y<y+34);
+ button(w->x+w->w-148,y,130,34,firewall_on?"Disattiva":"Attiva",hov);
+ y+=52;
+ text_bold(back,"Password",x,y,C_TEXT);
+ int sc=password_score();
+ bar(x,y+20,220,sc,sc>=70?0x34C759:(sc>=40?0xF5C542:0xFF453A));
+ fmt_int(num,sc);s_copy(line,sc>=70?"Forte (":(sc>=40?"Media (":"Debole ("),96);s_cat(line,num,96);s_cat(line,"/100)",96);
+ text(back,line,x+232,y+22,C_MUTED);
+ y+=52;
+ text_bold(back,"Rete e porte",x,y,C_TEXT);
+ text(back,"Nessun driver di rete, nessuna porta in ascolto",x,y+18,C_MUTED);
+ y+=48;
+ text_bold(back,"Scansione file",x,y,C_TEXT);
+ int hov2=(mouse_x>w->x+w->w-168&&mouse_x<w->x+w->w-18&&mouse_y>y-6&&mouse_y<y+28);
+ button(w->x+w->w-168,y-6,150,34,"Avvia scansione",hov2);
+ y+=24;
+ if(!scan_done){
+  text(back,"Controlla nomi di sistema finti e icone travestite.",x,y,C_MUTED);
+ }else{
+  text(back,"Leggimi.txt, Roadmap.txt, kernel.bin: puliti",x,y,0x7EE787);y+=17;
+  text(back,"Server.exe (icona JPG): SOSPETTO, in quarantena",x,y,0xFF9F0A);y+=17;
+  text(back,"svchost.exe (nome di sistema): SOSPETTO, quarantena",x,y,0xFF9F0A);y+=17;
+  text(back,"Esempi didattici: nessun file vero e' stato eseguito.",x,y,C_MUTED);
+ }
+}
 static void app_settings(Window*w){
  int x=w->x+18,y=w->y+48;
  text_bold(back,"Sfondo",x,y,C_TEXT);y+=22;
@@ -371,6 +427,7 @@ static void draw_app_content(int app,Window*w){
   case APP_TERMINAL:app_terminal(w);break;
   case APP_NOTES:app_notes(w);break;
   case APP_MONITOR:app_monitor(w);break;
+  case APP_SECURITY:app_security(w);break;
   case APP_SETTINGS:app_settings(w);break;
   case APP_INFO:app_info(w);break;
  }
@@ -535,13 +592,14 @@ static void term_command(char*cmd){
  if(s_eq(cmd,""))return;
  if(s_eq(cmd,"aiuto")){
   term_print("aiuto  info  app  apri <app>  data  echo <testo>");
-  term_print("compat  pulisci  blocca  riavvia");
+  term_print("compat  sicurezza  scansione  firewall on/off");
+  term_print("pulisci  blocca  riavvia");
  }else if(s_eq(cmd,"info")){
   s_copy(line,OS_NAME,96);s_cat(line," ",96);s_cat(line,OS_VERSION,96);
   s_cat(line," - kernel x86 32 bit",96);term_print(line);
   fmt_uint(num,ram_kb/1024);s_copy(line,"RAM: ",96);s_cat(line,num,96);s_cat(line," MB",96);term_print(line);
  }else if(s_eq(cmd,"app")){
-  term_print("Finder Terminale Note Monitor Impostazioni Info");
+  term_print("Finder Terminale Note Monitor Sicurezza Impostazioni Info");
  }else if(s_starts(cmd,"apri ")){
   const char*name=cmd+5;int found=-1;
   for(int i=0;i<APP_COUNT;i++){
@@ -563,6 +621,19 @@ static void term_command(char*cmd){
   term_print("  Windows PE   : dopo il livello Win32");
   term_print("  macOS Mach-O : dopo il livello Darwin");
   term_print("  ARM64        : porting + emulazione");
+ }else if(s_eq(cmd,"sicurezza")){
+  open_app(APP_SECURITY);
+  term_print(firewall_on?"Firewall attivo, nessuna porta in ascolto.":"Firewall DISATTIVO.");
+  fmt_int(num,password_score());s_copy(line,"Password: ",96);s_cat(line,num,96);s_cat(line,"/100",96);term_print(line);
+ }else if(s_eq(cmd,"scansione")){
+  run_scan();
+  term_print("Scansione completata: 3 file puliti,");
+  term_print("2 esempi sospetti in quarantena (Server.exe, svchost.exe).");
+ }else if(s_eq(cmd,"firewall on")||s_eq(cmd,"firewall off")||s_eq(cmd,"firewall")){
+  if(s_eq(cmd,"firewall on"))firewall_on=1;
+  else if(s_eq(cmd,"firewall off"))firewall_on=0;
+  serial_write(firewall_on?"[sicurezza] firewall attivo\n":"[sicurezza] firewall disattivo\n");
+  term_print(firewall_on?"Firewall attivo.":"Firewall disattivo.");
  }else if(s_eq(cmd,"pulisci")){
   term_count=0;
  }else if(s_eq(cmd,"blocca")){
@@ -586,7 +657,7 @@ static void app_click(int app,int rx,int ry){
    if(ry>=30+31&&i>=0&&i<5)finder_folder=i;
   }else{
    int i=(ry-30-44)/38;
-   if(ry>=30+44&&i>=0&&i<6&&finder_files[finder_folder][i]){
+   if(ry>=30+44&&i>=0&&i<7&&finder_files[finder_folder][i]){
     if(finder_folder==1)open_app(i);
     else if(s_starts(finder_files[finder_folder][i],"Leggimi")||
             s_starts(finder_files[finder_folder][i],"Roadmap")||
@@ -594,6 +665,14 @@ static void app_click(int app,int rx,int ry){
     else if(s_starts(finder_files[finder_folder][i],"Terminale"))open_app(APP_TERMINAL);
    }
   }
+ }else if(app==APP_SECURITY){
+  /* pulsante firewall: y contenuto 48+48, x a destra */
+  if(ry>=96&&ry<130&&rx>=w->w-148&&rx<w->w-18){
+   firewall_on=!firewall_on;
+   serial_write(firewall_on?"[sicurezza] firewall attivo\n":"[sicurezza] firewall disattivo\n");
+  }
+  /* pulsante scansione */
+  if(ry>=242&&ry<276&&rx>=w->w-168&&rx<w->w-18)run_scan();
  }else if(app==APP_SETTINGS){
   int y=48+22;
   if(ry>=y&&ry<y+54){

@@ -17,6 +17,9 @@ Kernel x86 32 bit, GRUB Multiboot, GDT/IDT/PIC, tastiera e mouse PS/2,
 framebuffer, due finestre incorporate nel kernel, setup e blocco schermo.
 
 ### alfa 0.1
+- Centro Sicurezza difensivo: firewall, punteggio password, scansione
+  file con quarantena degli esempi travestiti, comandi terminale
+  `sicurezza`, `scansione`, `firewall on/off`.
 - Desktop stile macOS: barra menu con menu Grafite OS, dock con indicatori
   e ingrandimento, icone sul desktop, sfondi a tema.
 - Window manager vero: focus, ordine finestre, chiudi/minimizza/massimizza,
