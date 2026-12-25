@@ -1,63 +1,24 @@
-# Sistema Operativo "grafite OS"
+# Grafite OS
 
-Questo repository contiene il codice sorgente di un sistema operativo minimale sviluppato come progetto accademico. Il sistema è in grado di avviarsi tramite GRUB, gestire la memoria, processare input da tastiera e mouse, e visualizzare una semplice interfaccia grafica con finestre.
+Sistema operativo da zero di Gabriele, con grafica stile macOS.
+Obiettivo a lungo termine: eseguire app Linux, Windows (anche ARM) e
+macOS (Intel e Apple Silicon), un passo alla volta — vedi [ROADMAP.md](ROADMAP.md).
 
-## 🚀 Come Compilare ed Eseguire
+## Versioni
 
-Assicurati di avere installato `nasm`, `gcc` (con supporto cross-compilazione a 32-bit) e `grub-mkrescue`.
+- **`alfa 0.1/`** — versione attuale: desktop stile macOS con barra menu e
+  dock, window manager vero (focus, minimizza/massimizza, trascinamento),
+  Finder, Terminale con comandi, Note, Monitor, Impostazioni, Info,
+  setup e blocco schermo. Compila con `make` e si prova con `make run` (QEMU).
+- **`alfa 0.0/`** — prima versione: kernel x86 32 bit con due finestre
+  incorporate, setup e blocco schermo.
 
-1. **Pulizia** (opzionale):
-   ```bash
-   make clean
-   ```
+## Compilare alfa 0.1
 
-2. **Compilazione e Creazione ISO**:
-   ```bash
-   make all
-   ```
+Servono `nasm`, `gcc` con supporto 32 bit, `grub-mkrescue` e QEMU:
 
-3. **Esecuzione su QEMU**:
-   ```bash
-   qemu-system-i386 -cdrom os.iso -m 128M
-   ```
-
-## 🛠️ Funzionalità Implementate
-
-### 1. Bootloader e Gestione Hardware
-- **GRUB Multiboot**: Avvio sicuro del kernel.
-- **GDT (Global Descriptor Table)**: Configurazione della memoria protetta.
-- **IDT (Interrupt Descriptor Table)**: Gestione delle eccezioni e interrupt.
-- **PIC (Programmable Interrupt Controller)**: Gestione degli interrupt hardware.
-
-### 2. Gestione della Memoria
-- **Paging**: Implementazione di tabelle di pagine per la gestione della memoria virtuale.
-- **Kernel Allocator (`kmalloc`)**: Allocatore di memoria dinamica per il kernel.
-
-### 3. Interfacce Utente
-- **Terminal VGA**: Modalità testo standard (80x25).
-- **Framebuffer VGA**: Modalità grafica con supporto per mouse e finestre.
-- **Tastiera**: Gestione degli interrupt da tastiera e buffer di input.
-- **Mouse PS/2**: Rilevamento del movimento e click del mouse.
-
-### 4. Applicazioni
-- **Task Manager**: Finestra per visualizzare lo stato del sistema.
-- **Notepad**: Applicazione di testo con supporto per input da tastiera e mouse.
-- **Lockscreen**: Schermata di blocco con password (default: `admin`/`1234`).
-
-## 📂 Struttura del Progetto
-
-- `src/`: Codice sorgente del kernel.
-  - `boot.s`: Codice di bootstrap iniziale.
-  - `kernel.c`: Funzione principale (`main`) e gestione dell'interfaccia grafica.
-  - `gdt.c`, `idt.c`, `pic.c`, `irq.c`, `isr.c`: Gestione hardware e interrupt.
-  - `paging.c`: Gestione della memoria virtuale.
-  - `keyboard.c`, `mouse.c`: Gestione periferiche di input.
-  - `kmalloc.c`: Allocatore di memoria.
-- `iso/`: File generati per l'immagine ISO.
-- `Makefile`: Script di build automatico.
-
-## 📝 Note di Sviluppo
-
-- Il sistema è progettato per girare in emulazione (QEMU).
-- La password di default per sbloccare la Lockscreen è `admin` / `1234`.
-- Il codice include commenti dettagliati per spiegare le varie componenti hardware e software.
+```bash
+cd "alfa 0.1"
+make        # crea grafite-os.iso
+make run    # avvia in QEMU
+```
