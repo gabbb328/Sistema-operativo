@@ -51,10 +51,12 @@ framebuffer, due finestre incorporate nel kernel, setup e blocco schermo.
   gesti bordi con Shift (luminosita'/volume/scrubber) e F3/cerchio
   per spargere le finestre.
 
-### alfa 0.2 — fondamenta moderne
-- Passaggio a x86_64 (long mode) e avvio UEFI oltre a GRUB.
-- Memoria fisica vera (mappa Multiboot/UEFI), paging completo, heap con free.
-- Driver: disco AHCI/NVMe in lettura, rete virtio/e1000 in QEMU.
+### alfa 0.2 — fondamenta moderne (fatta)
+- x86_64 long mode da GRUB e avvio UEFI (bootloader in alfa 0.2/efi/).
+- Memoria fisica vera dalla mappa Multiboot/UEFI, paging x86_64,
+  heap con free e coalescenza.
+- Driver rete e1000 con DHCP (IP vero in barra in alto) e disco
+  AHCI in lettura, verificati in QEMU. NVMe e virtio in seguito.
 
 ### alfa 0.3 — processi e app native
 - Scheduler, processi separati (ring 3), syscall Grafite.

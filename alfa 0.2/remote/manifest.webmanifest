@@ -1,0 +1,9 @@
+{
+  "name": "Grafite Connect",
+  "short_name": "Grafite",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#1c110a",
+  "theme_color": "#1c110a",
+  "icons": []
+}

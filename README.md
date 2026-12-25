@@ -9,12 +9,15 @@ macOS (Intel e Apple Silicon), un passo alla volta — vedi [ROADMAP.md](ROADMAP
 
 ## Versioni
 
-- **`alfa 0.1/`** — versione attuale. Compila con `make`, si prova con
-  `make run` (QEMU).
+- **`alfa 0.2/`** — versione attuale: kernel x86_64 (long mode) con
+  avvio GRUB e UEFI, memoria fisica vera, paging, heap con free,
+  rete e1000 con DHCP e disco AHCI in lettura. Stesse app e desktop
+  di alfa 0.1. Compila con `make`, si prova con `make run` (QEMU).
+- **`alfa 0.1/`** — desktop completo a 32 bit.
 - **`alfa 0.0/`** — prima versione: kernel x86 32 bit con due finestre
   incorporate, setup e blocco schermo.
 
-## Funzioni di alfa 0.1
+## Funzioni (alfa 0.2, ereditate da alfa 0.1)
 
 ### Desktop stile macOS
 - Barra menu con logo, app attiva, menu File/Modifica/Vista/Aiuto,
@@ -88,8 +91,16 @@ anelli percentuali, token usati, spesa stimata e budget per Muse,
 ChatGPT, Gemini e Copilot. Contatori locali per ora
 (`token 1 42000` nel Terminale), collegamento agli account AI con la rete.
 
-### Kernel
-- x86 32 bit freestanding (C + NASM), GRUB Multiboot, framebuffer
+### Kernel alfa 0.2
+- x86_64 long mode freestanding (C + NASM), avvio GRUB Multiboot e
+  UEFI (bootloader in `alfa 0.2/efi/`, kernel flat con `make flat`)
+- Memoria fisica vera dalla mappa Multiboot/UEFI (bitmap frame),
+  paging x86_64 con identity map 4 GB e nuove mappature 4 KB,
+  heap del kernel con free e coalescenza
+- Driver rete Intel e1000: MAC, anelli RX/TX, DHCP con IP vero
+  mostrato nella barra in alto e in Remoto/Connect
+- Driver disco AHCI in lettura (settore 0 letto e verificato in QEMU)
+- Framebuffer
   1024×768×32 con pitch corretto, doppio buffer
 - GDT/IDT/PIC, timer PIT 100 Hz, tastiera PS/2 con coda eventi e layout
   italiano, mouse PS/2 con pacchetti firmati corretti
@@ -97,17 +108,15 @@ ChatGPT, Gemini e Copilot. Contatori locali per ora
 - Orologio RTC con data e ora
 
 ## In arrivo (roadmap)
-Alfa 0.2: x86_64, UEFI, gestione memoria e paging completi, driver
-disco e rete (IP vero per Remoto/Connect, internet nel Browser).
-Poi processi ring-3, filesystem, app native ELF e compatibilità
+Alfa 0.3: processi ring-3, filesystem, app native ELF e compatibilità
 Linux → Windows → macOS, con emulazione ARM. Dettagli in ROADMAP.md.
 
-## Compilare alfa 0.1
+## Compilare alfa 0.2
 
 Servono `nasm`, `gcc` con supporto 32 bit, `grub-mkrescue` e QEMU:
 
 ```bash
-cd "alfa 0.1"
+cd "alfa 0.2"
 make        # crea grafite-os.iso
 make run    # avvia in QEMU
 ```
