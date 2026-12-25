@@ -22,9 +22,11 @@ static void keyboard_callback(registers_t regs){(void)regs; uint8_t sc=inb(0x60)
  if(sc&0x80){uint8_t r=sc&0x7F; if(r==0x2A||r==0x36)shift_pressed=0; return;}
  if(sc==0x2A||sc==0x36){shift_pressed=1;return;}
  if(sc==0x3A){caps_lock=!caps_lock;return;}
+ if(sc==0x3D){push((char)0xF3);return;}
  if(sc>=128)return;
  char c=shift_pressed?map_shift[sc]:map_norm[sc];
  if(caps_lock&&c>='a'&&c<='z')c-=32;
  else if(caps_lock&&shift_pressed&&c>='A'&&c<='Z')c+=32;
  if(c)push(c);}
+int keyboard_shift(void){return shift_pressed;}
 void init_keyboard(void){shift_pressed=0;caps_lock=0;q_head=q_tail=0;register_interrupt_handler(33,keyboard_callback);}

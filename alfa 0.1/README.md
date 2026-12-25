@@ -31,3 +31,5 @@ make clean
 
 Processi separati, filesystem su disco, rete e caricamento di app esterne
 (Linux/Windows/macOS): sono i prossimi passi in `../ROADMAP.md`.
+
+Tutte le funzioni sono elencate nel [README principale](../README.md), aggiornato a ogni modifica.

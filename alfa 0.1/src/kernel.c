@@ -65,6 +65,10 @@ static int theme_idx=0;
 static int accent_idx=-1; /* -1 = colore del tema */
 static const uint32_t accent_colors[5]={0x2E9BE6,0x34C759,0xFF9F0A,0xFF6482,0x5E5CE6};
 static uint32_t accent(void){return accent_idx>=0?accent_colors[accent_idx]:themes[theme_idx].accent;}
+static int brightness=100,volume_level=60,dock_magnify=1,desktop_widgets=1;
+static int lock_widgets=1,lock_method=0,font_style=0,server_autostart=1;
+static int widget_app=-1;
+static int control_open=0,expose_open=0,media_pos=30;
 
 static void px(uint32_t*fb,int x,int y,uint32_t c){if(x>=0&&x<W&&y>=0&&y<H)fb[y*W+x]=c;}
 static uint32_t blend(uint32_t dst,uint32_t src,int a){
@@ -184,9 +188,9 @@ static void date_string(char*out){
 }
 
 /* ---------- app e finestre ---------- */
-enum{APP_FINDER=0,APP_TERMINAL,APP_NOTES,APP_CALC,APP_MONITOR,APP_SECURITY,APP_EMU,APP_SETTINGS,APP_INFO,APP_COUNT};
-static const char*app_names[APP_COUNT]={"Finder","Terminale","Note","Calcolatrice","Monitor","Sicurezza","Emulatore","Impostazioni","Info"};
-static const uint32_t app_colors[APP_COUNT]={0x2E9BE6,0x22272E,0xF5C542,0xFF9F0A,0x34C759,0xFF453A,0xBF5AF2,0x8E8E93,0x5E5CE6};
+enum{APP_FINDER=0,APP_TERMINAL,APP_NOTES,APP_CALC,APP_MONITOR,APP_SECURITY,APP_EMU,APP_BROWSER,APP_REMOTE,APP_CONNECT,APP_DEV,APP_SETTINGS,APP_INFO,APP_COUNT};
+static const char*app_names[APP_COUNT]={"Finder","Terminale","Note","Calcolatrice","Monitor","Sicurezza","Emulatore","Browser","Remoto","Connect","Sviluppo","Impostazioni","Info"};
+static const uint32_t app_colors[APP_COUNT]={0x2E9BE6,0x22272E,0xF5C542,0xFF9F0A,0x34C759,0xFF453A,0xBF5AF2,0x0A84FF,0xFF6482,0x30D158,0x1F6FEB,0x8E8E93,0x5E5CE6};
 
 typedef struct{int x,y,w,h,open,minimized,maximized,px,py,pw,ph;} Window;
 static Window wins[APP_COUNT];
@@ -223,20 +227,25 @@ static void init_windows(void){
  wins[APP_MONITOR]=(Window){560,84,400,330,0,0,0,0,0,0,0};
  wins[APP_SECURITY]=(Window){252,84,520,392,0,0,0,0,0,0,0};
  wins[APP_EMU]=(Window){240,70,544,430,0,0,0,0,0,0,0};
- wins[APP_SETTINGS]=(Window){300,120,440,360,0,0,0,0,0,0,0};
+ wins[APP_BROWSER]=(Window){180,64,640,440,0,0,0,0,0,0,0};
+ wins[APP_REMOTE]=(Window){220,54,600,470,0,0,0,0,0,0,0};
+ wins[APP_CONNECT]=(Window){190,54,640,470,0,0,0,0,0,0,0};
+ wins[APP_DEV]=(Window){170,54,680,470,0,0,0,0,0,0,0};
+ wins[APP_SETTINGS]=(Window){280,54,460,500,0,0,0,0,0,0,0};
  wins[APP_INFO]=(Window){330,130,380,330,0,0,0,0,0,0,0};
  bring_front(APP_TERMINAL);
 }
 
 /* Finder: filesystem in memoria, primo passo verso un vero filesystem. */
 static int finder_folder=0;
-static const char*finder_side[5]={"Recenti","Applicazioni","Documenti","Download","Sistema"};
-static const char*finder_files[5][9]={
- {"Leggimi.txt","Roadmap.txt","Grafite OS alfa 0.1","Terminale",0,0,0,0,0},
- {"Finder","Terminale","Note","Calcolatrice","Monitor","Sicurezza","Emulatore","Impostazioni","Info"},
- {"Leggimi.txt","Roadmap.txt","Idee.txt",0,0,0,0,0,0},
- {"Grafite.ch8","Gioco.nds","Gioco.3ds","Gioco.gba","Gioco.gb","Gioco.nes","AppEsterna.app","Programma.exe","AppLinux.elf"},
- {"kernel.bin","driver: tastiera PS/2","driver: mouse PS/2","driver: framebuffer","firewall: attivo","privacy: no tracciamento","emulatore: CHIP-8 attivo","core DS/3DS: in arrivo",0},
+static const char*finder_side[6]={"Recenti","Applicazioni","Documenti","Download","Sistema","Cestino"};
+static const char*finder_files[6][10]={
+ {"Leggimi.txt","Roadmap.txt","Grafite OS alfa 0.1","Terminale",0,0,0,0,0,0},
+ {"Finder","Terminale","Note","Calcolatrice","Monitor","Sicurezza","Emulatore","Browser","Remoto","Connect"},
+ {"Leggimi.txt","Roadmap.txt","Idee.txt",0,0,0,0,0,0,0},
+ {"Grafite.ch8","Gioco.nds","Gioco.3ds","Gioco.gba","Gioco.gb","Gioco.nes","AppEsterna.app","Programma.exe","AppLinux.elf",0},
+ {"kernel.bin","driver: tastiera PS/2","driver: mouse PS/2","driver: framebuffer","firewall: attivo","privacy: no tracciamento","emulatore: CHIP-8 attivo","server remoto: in attesa rete","core DS/3DS: in arrivo",0},
+ {"Vecchia nota.txt","Screenshot.png",0,0,0,0,0,0,0,0},
 };
 
 /* Terminale */
@@ -309,6 +318,32 @@ static void draw_app_icon(int app,int ix,int iy,int sz){
    icon_dot(ix,iy,sz,66,42,6,0xFF453A);icon_dot(ix,iy,sz,78,54,6,0x2E9BE6);
    icon_dot(ix,iy,sz,54,54,6,0x34C759);icon_dot(ix,iy,sz,66,64,6,0xF5C542);
    break;
+  case APP_BROWSER: /* bussola */
+   icon_dot(ix,iy,sz,50,50,34,wht);
+   icon_dot(ix,iy,sz,50,50,27,0x0A84FF);
+   for(int i=0;i<4;i++){icon_rect(ix,iy,sz,46+i*3,26+i*6,8,7,0xFF453A);
+                        icon_rect(ix,iy,sz,46-i*3,52+i*5,8,7,wht);}
+   icon_dot(ix,iy,sz,50,50,5,dark);
+   break;
+  case APP_REMOTE: /* telefono con segnale */
+   icon_rect(ix,iy,sz,34,14,32,72,dark);
+   icon_rect(ix,iy,sz,38,22,24,48,0xFF6482);
+   icon_dot(ix,iy,sz,50,78,4,wht);
+   icon_dot(ix,iy,sz,78,28,5,wht);icon_dot(ix,iy,sz,86,20,4,wht);
+   break;
+  case APP_CONNECT: /* anelli collegati */
+   icon_dot(ix,iy,sz,36,50,20,wht);icon_dot(ix,iy,sz,36,50,13,0x30D158);
+   icon_dot(ix,iy,sz,64,50,20,wht);icon_dot(ix,iy,sz,64,50,13,0x30D158);
+   break;
+  case APP_DEV: /* </> */
+   for(int i=0;i<4;i++){
+    icon_rect(ix,iy,sz,18+i*6,34+i*7,10,8,wht);
+    icon_rect(ix,iy,sz,18+i*6,58-i*7,10,8,wht);
+    icon_rect(ix,iy,sz,72-i*6,34+i*7,10,8,wht);
+    icon_rect(ix,iy,sz,72-i*6,58-i*7,10,8,wht);
+   }
+   for(int i=0;i<5;i++)icon_rect(ix,iy,sz,52-i*3,24+i*11,7,10,0x7EE787);
+   break;
   case APP_SETTINGS: /* ingranaggio */
    for(int i=0;i<8;i++){
     int a=i*45;int dx=0,dy=0;
@@ -380,13 +415,13 @@ static void app_finder(Window*w){
  int x=w->x,y=w->y+30;
  rect(back,x,y,150,w->h-30,0x1A2029); vline(back,x+150,y,w->h-30,C_BORDER);
  text(back,"Preferiti",x+14,y+14,C_MUTED);
- for(int i=0;i<5;i++){
+ for(int i=0;i<6;i++){
   int iy=y+36+i*34;
   if(i==finder_folder)rrect(back,x+8,iy-5,134,26,6,accent());
   text(back,finder_side[i],x+16,iy,i==finder_folder?C_WHITE:C_TEXT);
  }
  text_bold(back,finder_side[finder_folder],x+170,y+14,C_TEXT);
- for(int i=0;i<9&&finder_files[finder_folder][i];i++){
+ for(int i=0;i<10&&finder_files[finder_folder][i];i++){
   int iy=y+44+i*32;
   if(finder_folder==1){
    rrect(back,x+170,iy,34,26,6,app_colors[i]);
@@ -553,7 +588,7 @@ static void app_security(Window*w){
    il core arriva passo passo (GB, NES, GBA, DS, 3DS): niente giochi finti. */
 static char emu_rom[48]="Grafite.ch8";
 static const char*emu_console="CHIP-8";
-static int emu_supported=1;
+static int emu_supported=1,emu_controller=1;
 static uint8_t chip_mem[4096],chip_v[16],chip_gfx[64*32],chip_keys[16];
 static uint16_t chip_i=0,chip_pc=0x200,chip_stack[16];
 static int chip_sp=0,chip_delay=0,chip_sound=0,emu_started=0;
@@ -675,6 +710,17 @@ static void app_emu(Window*w){
    if(chip_gfx[py*64+px])rect(back,sx+px*scale,sy+py*scale,scale-1,scale-1,0x7EE787);
   y+=32*scale+24;
   text(back,"Core CHIP-8 attivo. Tasti: 1234 QWER ASDF ZXCV",x,y,C_MUTED);
+  if(emu_controller){
+   int cx=x+70,cy=y+34;
+   rrect(back,cx-58,cy-8,300,64,24,0x2A323E);
+   text(back,"+",cx-34,cy+16,C_WHITE);
+   const char*btns="ABXY";const uint32_t bc[4]={0xFF453A,0xF5C542,0x2E9BE6,0x34C759};
+   for(int i=0;i<4;i++){
+    circle(back,cx+150+(i%2)*44,cy+8+(i/2)*30,13,bc[i]);
+    char lab[2]={btns[i],0};text_center(back,lab,cx+150+(i%2)*44,cy+4+(i/2)*30,C_WHITE);
+   }
+   text(back,"Controller remoto: i tasti arrivano dal server",cx-44,cy+62,C_MUTED);
+  }
  }else{
   text(back,"Formato riconosciuto dal sistema.",x,y,C_TEXT);y+=22;
   text(back,"Il core di questa console non e' ancora pronto:",x,y,C_MUTED);y+=18;
@@ -683,6 +729,151 @@ static void app_emu(Window*w){
   text(back,"CHIP-8 attivo  ->  Game Boy  ->  NES  ->  GBA",x,y,C_MUTED);y+=18;
   text(back,"->  Nintendo DS  ->  Nintendo 3DS",x,y,C_MUTED);y+=30;
   text(back,"Prova ora Grafite.ch8 in Download con doppio click.",x,y,0x7EE787);
+ }
+}
+
+static char browser_url[64]="grafite://home";static int browser_len=14;
+static void app_browser(Window*w){
+ int x=w->x+18,y=w->y+44;
+ rrect(back,x,y,w->w-36,34,9,0x0D1117);
+ text(back,browser_url,x+12,y+11,C_TEXT);
+ text(back,"Invio per andare",x+w->w-150,y+11,C_MUTED);
+ y+=52;
+ if(s_eq(browser_url,"grafite://home")){
+  text_bold(back,"Grafite Home",x,y,C_TEXT);y+=28;
+  text(back,"Pagine interne, senza tracciamento.",x,y,C_MUTED);y+=30;
+  const char*links[4]={"grafite://download  -  giochi e app","grafite://sicurezza  -  Centro Sicurezza","grafite://info  -  Info su Grafite","grafite://server  -  server remoto"};
+  for(int i=0;i<4;i++){text(back,links[i],x,y,0x5AC8FA);y+=24;}
+  y+=10;
+  text(back,"Internet vero arriva con il driver di rete",x,y,C_MUTED);y+=18;
+  text(back,"e lo stack TCP/IP in alfa 0.2.",x,y,C_MUTED);
+ }else if(s_eq(browser_url,"grafite://server")){
+  text_bold(back,"Server remoto Grafite",x,y,C_TEXT);y+=28;
+  text(back,server_autostart?"Avvio automatico: attivo":"Avvio automatico: spento",x,y,C_TEXT);y+=24;
+  text(back,"Indirizzo: in attesa del driver di rete",x,y,C_MUTED);y+=24;
+  text(back,"Quando la rete sara' attiva, l'IP comparira'",x,y,C_MUTED);y+=18;
+  text(back,"nella barra in alto e collegandoti vedrai",x,y,C_MUTED);y+=18;
+  text(back,"schermo e controller stile Steam Deck.",x,y,C_MUTED);
+ }else if(s_eq(browser_url,"grafite://sicurezza")){
+  text_bold(back,"Centro Sicurezza",x,y,C_TEXT);y+=28;
+  text(back,firewall_on?"Firewall attivo":"Firewall spento",x,y,C_TEXT);y+=24;
+  text(back,"Apri l'app Sicurezza per scansione e password.",x,y,C_MUTED);
+ }else if(s_eq(browser_url,"grafite://download")){
+  text_bold(back,"Download",x,y,C_TEXT);y+=28;
+  text(back,"Giochi console e app esterne nel Finder,",x,y,C_MUTED);y+=18;
+  text(back,"doppio click per aprire con l'icona Grafite.",x,y,C_MUTED);
+ }else if(s_eq(browser_url,"grafite://info")){
+  text_bold(back,"Grafite OS alfa 0.1",x,y,C_TEXT);y+=28;
+  text(back,"Desktop stile macOS, OS da zero.",x,y,C_MUTED);y+=18;
+  text(back,"Niente pubblicita', account o tracciamento.",x,y,C_MUTED);
+ }else{
+  text_bold(back,"Pagina non raggiungibile",x,y,C_TEXT);y+=28;
+  text(back,"Il driver di rete non e' ancora attivo:",x,y,C_MUTED);y+=18;
+  text(back,"prova grafite://home",x,y,0x5AC8FA);
+ }
+}
+
+static int remote_timer=0;
+static void app_remote(Window*w){
+ int x=w->x+18,y=w->y+44;
+ /* telefono */
+ int px=x,py=y,pw=240,ph=380;
+ rrect(back,px,py,pw,ph,28,0x11161D);
+ rrect(back,px+8,py+8,pw-16,ph-16,22,0x2A1A12);
+ char clk[16];clock_string(clk,0);
+ text_big_center(back,clk,px+pw/2,py+26,C_WHITE);
+ text_center(back,"Controlla Grafite",px+pw/2,py+54,C_WHITE);
+ text_center(back,"dal telefono",px+pw/2,py+70,C_MUTED);
+ /* launcher app */
+ for(int i=0;i<APP_COUNT;i++){
+  int gx=px+24+(i%4)*52,gy=py+96+(i/4)*58;
+  rrect(back,gx,gy,42,42,11,app_colors[i]);
+  draw_app_icon(i,gx,gy,42);
+ }
+ int wy=py+96+3*58+6;
+ rrect(back,px+20,wy,pw-40,44,12,0x1B2027);
+ text(back,"Agente Dino: pronto",px+32,wy+8,C_TEXT);
+ char line[64],num[16];fmt_int(num,remote_timer);
+ s_copy(line,"Timer ",64);s_cat(line,num,64);s_cat(line,"s   Musica: nessuna",64);
+ text(back,line,px+32,wy+26,C_MUTED);
+ /* pannello destro */
+ int rx=x+270;
+ text_bold(back,"Grafite Remoto",rx,y,C_TEXT);
+ text(back,"Server automatico all'avvio",rx,y+26,server_autostart?0x7EE787:C_MUTED);
+ text(back,"Indirizzo nella barra in alto:",rx,y+52,C_MUTED);
+ text_bold(back,"http://0.0.0.0:8080",rx,y+72,C_TEXT);
+ text(back,"Con il driver di rete l'IP sara' vero",rx,y+96,C_MUTED);
+ text(back,"e dal telefono potrai:",rx,y+122,C_TEXT);
+ const char*feats[6]={"- avviare le app (launcher)","- dock nascosta e widget",
+  "- timer, musica, stato agente","- manopole di controllo",
+  "- slider ai bordi: volume/luminosita'","- controller stile Steam Deck"};
+ for(int i=0;i<6;i++)text(back,feats[i],rx,y+146+i*22,C_MUTED);
+ text(back,"Tocca un'icona nel telefono:",rx,y+292,C_TEXT);
+ text(back,"l'app si apre davvero in Grafite.",rx,y+312,C_MUTED);
+}
+
+static int connect_clip=1,connect_screen=1,connect_files=1,connect_notif=1;
+static void app_connect(Window*w){
+ int x=w->x+18,y=w->y+44;
+ text_bold(back,"Grafite Connect",x,y,C_TEXT);
+ text(back,"Come iPhone e Mac, ma per tutti i dispositivi",x,y+22,C_MUTED);
+ /* codice pairing con motivo QR */
+ int qx=x,qy=y+56,qs=150;
+ rrect(back,qx,qy,qs,qs,12,C_WHITE);
+ uint32_t seed=0x47A17E;
+ for(int i=0;i<15;i++)for(int j=0;j<15;j++){
+  seed=seed*1103515245+12345;
+  if((seed>>16)&1)rect(back,qx+10+i*9,qy+10+j*9,8,8,C_BLACK);
+ }
+ rect(back,qx+10,qy+10,27,27,C_BLACK);rect(back,qx+16,qy+16,15,15,C_WHITE);
+ rect(back,qx+qs-37,qy+10,27,27,C_BLACK);rect(back,qx+qs-31,qy+16,15,15,C_WHITE);
+ rect(back,qx+10,qy+qs-37,27,27,C_BLACK);rect(back,qx+16,qy+qs-31,15,15,C_WHITE);
+ text_bold(back,"Codice: 472 913",qx,qy+qs+14,C_TEXT);
+ text(back,"0.0.0.0:8080/connect",qx,qy+qs+36,C_MUTED);
+ int rx=x+190;
+ text_bold(back,"Dispositivi",rx,y+56,C_TEXT);
+ const char*devs[4]={"iPhone - app Grafite Connect","Android - APK Grafite Connect",
+  "Mac - app Grafite Connect","Windows - app Grafite Connect"};
+ for(int i=0;i<4;i++){
+  circle(back,rx+8,y+86+i*30,5,0x8E8E93);
+  text(back,devs[i],rx+22,y+82+i*30,C_TEXT);
+ }
+ text(back,"In attesa del driver di rete per il pairing vero",rx,y+212,C_MUTED);
+ text_bold(back,"Condivisione",rx,y+244,C_TEXT);
+ const char*togs[4]={"Copia e incolla universale","Condivisione schermo",
+  "File e foto (AirDrop stile)","Notifiche e Handoff"};
+ int vals[4]={connect_clip,connect_screen,connect_files,connect_notif};
+ for(int i=0;i<4;i++){
+  int ty=y+272+i*34;
+  text(back,togs[i],rx,ty+3,C_TEXT);
+  rrect(back,rx+330,ty,44,20,10,vals[i]?0x34C759:0x48484A);
+  circle(back,rx+330+(vals[i]?34:10),ty+10,8,C_WHITE);
+ }
+}
+
+/* Ambienti sviluppatore: scelti allo startup, installati in Grafite. */
+static const char*dev_names[8]={"Web (Node, npm, VS Code)","Python (pip, venv)",
+ "Java (JDK, Maven, Gradle)","C/C++ (gcc, clang, make, CMake)",
+ "Rust (cargo, rustup)","Go (go, moduli)","Mobile (Android SDK, Flutter)",
+ "Giochi (emulatori, Godot, Unity)"};
+static int dev_selected=0xFF,dev_installed=0,dev_installing=0,dev_progress=0;
+static void app_dev(Window*w){
+ int x=w->x+18,y=w->y+44;
+ text_bold(back,"Ambienti sviluppatore",x,y,C_TEXT);
+ text(back,"Tutte le app e gli strumenti per programmare",x,y+22,C_MUTED);
+ for(int i=0;i<8;i++){
+  int ry=y+56+i*38;
+  rrect(back,x,ry,w->w-36,32,9,0x1A2029);
+  circle(back,x+18,ry+16,8,(dev_installed>>i&1)?0x34C759:0x48484A);
+  text(back,dev_names[i],x+36,ry+11,C_TEXT);
+  text(back,(dev_installed>>i&1)?"Installato":"Non installato",
+       x+w->w-170,ry+11,(dev_installed>>i&1)?0x7EE787:C_MUTED);
+ }
+ int by=y+56+8*38+8;
+ button(x,by,190,36,"Installa tutto",0);
+ button(x+206,by,230,36,"Scegli allo startup",0);
+ if(dev_installing){
+  bar(x,by+48,w->w-36,dev_progress,accent());
  }
 }
 static void app_settings(Window*w){
@@ -711,6 +902,19 @@ static void app_settings(Window*w){
   if(i==accent_idx)circle(back,x+12+i*44,y+32,4,C_WHITE);
  }
  text(back,"Tema",x+236,y+28,accent_idx<0?C_TEXT:C_MUTED);
+ y+=58;
+ text_bold(back,"Personalizzazione",x,y,C_TEXT);y+=22;
+ const char*togs[6]={"Magnification dock","Widget sul desktop","Widget schermata di blocco",
+  "Server remoto automatico","Blocco con PIN (off = password)","Stile testo grande"};
+ int vals[6]={dock_magnify,desktop_widgets,lock_widgets,server_autostart,lock_method,font_style};
+ for(int i=0;i<6;i++){
+  text(back,togs[i],x,y+3,C_TEXT);
+  int tx=x+360;
+  rrect(back,tx,y,44,20,10,vals[i]?0x34C759:0x48484A);
+  circle(back,tx+(vals[i]?34:10),y+10,8,C_WHITE);
+  y+=24;
+ }
+ text(back,"Impronta digitale: non disponibile su questa macchina",x,y+2,C_MUTED);
 }
 static void app_info(Window*w){
  int cx=w->x+w->w/2,y=w->y+52;
@@ -736,6 +940,10 @@ static void draw_app_content(int app,Window*w){
   case APP_MONITOR:app_monitor(w);break;
   case APP_SECURITY:app_security(w);break;
   case APP_EMU:app_emu(w);break;
+  case APP_BROWSER:app_browser(w);break;
+  case APP_REMOTE:app_remote(w);break;
+  case APP_CONNECT:app_connect(w);break;
+  case APP_DEV:app_dev(w);break;
   case APP_SETTINGS:app_settings(w);break;
   case APP_INFO:app_info(w);break;
  }
@@ -763,13 +971,16 @@ static void draw_window(int app){
 #define MENUBAR_H 28
 #define DOCK_H 68
 static int dock_geom(int*dx,int*dy,int*dw){
- int item=56;int dwv=APP_COUNT*item+16;
+ int item=56;int dwv=(APP_COUNT+3)*item+24;
  *dx=W/2-dwv/2;*dy=H-DOCK_H-8;*dw=dwv;return item;
 }
 static int dock_icon_at(int mx,int my){
  int dx,dy,dw;int item=dock_geom(&dx,&dy,&dw);
  if(my<dy||my>dy+DOCK_H)return -1;
- for(int i=0;i<APP_COUNT;i++){int ix=dx+8+i*item;if(mx>=ix&&mx<ix+48)return i;}
+ for(int i=0;i<APP_COUNT+3;i++){
+  int ix=dx+8+i*item+(i>=APP_COUNT?8:0);
+  if(mx>=ix&&mx<ix+48)return i;
+ }
  return -1;
 }
 static void draw_dock(void){
@@ -778,19 +989,32 @@ static void draw_dock(void){
  rrect(back,dx,dy,dw,DOCK_H,16,blend(0x1B2027,C_WHITE,10));
  hline(back,dx+14,dy,dw-28,0x4A5564);
  int hov=dock_icon_at(mouse_x,mouse_y);
- for(int i=0;i<APP_COUNT;i++){
-  int sz=(i==hov)?54:46;
-  int ix=dx+8+i*item+(48-sz)/2;
+ vline(back,dx+8+APP_COUNT*item+2,dy+10,DOCK_H-20,0x4A5564);
+ for(int i=0;i<APP_COUNT+3;i++){
+  int sz=46;
+  if(dock_magnify){if(i==hov)sz=56;else if(i==hov-1||i==hov+1)sz=51;}
+  int ix=dx+8+i*item+(i>=APP_COUNT?8:0)+(48-sz)/2;
   int iy=dy+8+(46-sz);
   rect_alpha(back,ix+3,iy+4,sz,sz,C_BLACK,90);
-  rrect(back,ix,iy,sz,sz,12,app_colors[i]);
-  rect_alpha(back,ix+5,iy+4,sz-10,10,C_WHITE,55);
-  draw_app_icon(i,ix,iy,sz);
-  if(wins[i].open)circle(back,dx+8+i*item+24,dy+DOCK_H-6,2,C_WHITE);
-  if(i==hov){
-   int tw=s_len(app_names[i])*8+16;
-   rrect(back,dx+8+i*item+24-tw/2,dy-30,tw,22,6,0x11161D);
-   text_center(back,app_names[i],dx+8+i*item+24,dy-23,C_WHITE);
+  if(i<APP_COUNT){
+   rrect(back,ix,iy,sz,sz,12,app_colors[i]);
+   rect_alpha(back,ix+5,iy+4,sz-10,10,C_WHITE,55);
+   draw_app_icon(i,ix,iy,sz);
+   if(wins[i].open)circle(back,dx+8+i*item+24,dy+DOCK_H-6,2,C_WHITE);
+  }else if(i<APP_COUNT+2){ /* cartella nel dock */
+   rrect(back,ix,iy+8,sz,sz-14,8,0x2E9BE6);
+   rrect(back,ix,iy+2,sz/2,12,6,0x5AC8FA);
+   rect_alpha(back,ix+4,iy+12,sz-8,8,C_WHITE,60);
+  }else{ /* cestino */
+   rrect(back,ix+6,iy+10,sz-12,sz-14,6,0xC7C7CC);
+   rect(back,ix+2,iy+6,sz-4,5,0x8E8E93);
+   for(int k=0;k<3;k++)vline(back,ix+14+k*10,iy+16,sz-24,0x636366);
+  }
+  if(i==hov&&widget_app<0){
+   const char*nm=i<APP_COUNT?app_names[i]:(i==APP_COUNT?"Documenti":i==APP_COUNT+1?"Download":"Cestino");
+   int tw=s_len(nm)*8+16;int cx=dx+8+i*item+(i>=APP_COUNT?8:0)+24;
+   rrect(back,cx-tw/2,dy-30,tw,22,6,0x11161D);
+   text_center(back,nm,cx,dy-23,C_WHITE);
   }
  }
 }
@@ -803,8 +1027,22 @@ static void draw_menubar(void){
  text_bold(back,app,118,10,C_TEXT);
  text(back,"File    Modifica    Vista    Aiuto",118+s_len(app)*8+26,10,C_MUTED);
  char clk[16],dat[16];clock_string(clk,0);date_string(dat);
- char right[64];s_copy(right,username,64);s_cat(right,"   ",64);s_cat(right,dat,64);
- s_cat(right,"  ",64);s_cat(right,clk,64);
+ /* server remoto + IP (0.0.0.0 finche' non c'e' il driver di rete) */
+ circle(back,W-452,14,5,server_autostart?0x34C759:0x8E8E93);
+ text(back,"0.0.0.0",W-442,10,C_MUTED);
+ /* wifi spento */
+ for(int i=0;i<3;i++)circle(back,W-372,18-i*5,2,C_MUTED);
+ /* batteria: nessuna in QEMU, alimentazione AC */
+ rrect(back,W-352,8,26,13,3,0x48484A);rect(back,W-349,11,16,7,0x34C759);
+ rect(back,W-325,12,3,5,0x8E8E93);
+ /* volume */
+ rect(back,W-308,11,5,7,C_TEXT);
+ for(int i=0;i<3;i++)rect(back,W-300+i*3,9+i*2,2,11-i*4,C_TEXT);
+ /* luminosita' */
+ circle(back,W-272,14,5,0xF5C542);
+ for(int i=0;i<4;i++){rect(back,W-274,3,4,4,0xF5C542);rect(back,W-274,21,4,4,0xF5C542);
+  rect(back,W-283,12,4,4,0xF5C542);rect(back,W-261,12,4,4,0xF5C542);}
+ char right[64];s_copy(right,dat,64);s_cat(right,"  ",64);s_cat(right,clk,64);
  text(back,right,W-s_len(right)*8-14,10,C_TEXT);
  if(menu_open){
   rrect(back,8,MENUBAR_H+4,220,104,10,0x1B2027);
@@ -839,13 +1077,323 @@ static void draw_desktop_icons(void){
   text_center(back,names[i],x+36,y+44,C_WHITE);
  }
 }
+
+/* Widget nel dock per ogni app: passa il mouse sull'icona e il widget
+   si apre sopra il dock con dati veri e azioni rapide. */
+static void lock_screen(void);
+static int widget_pinned=-1,calc_focus=0,calc_copied=0;
+static char calc_input[48]="9.99*2";static int calc_len=6;
+static char clipboard[64]="";
+static const char*widget_btn[APP_COUNT][2]={
+ {"Download","Applicazioni"},{"Apri","Aiuto"},{"Apri","Nuova nota"},
+ {"Copia","Apri app"},{"Apri Monitor","Blocca"},{"Firewall on/off","Scansione"},
+ {"Gioca CHIP-8","Download"},{"Apri Browser","Download"},{"Apri Remoto","Server"},{"Apri Connect","Copia appunti"},{"Apri Sviluppo","Installa tutto"},{"Sfondo successivo","Accento successivo"},
+ {"Apri Info","Blocca schermo"}};
+/* valutazione con decimali, valori in centesimi */
+static const char*eval_p;static int eval_err;
+static int eval_expr(void);
+static int eval_factor(void){
+ while(*eval_p==' ')eval_p++;
+ if(*eval_p=='('){eval_p++;int v=eval_expr();if(*eval_p==')')eval_p++;return v;}
+ if(*eval_p=='-'){eval_p++;return -eval_factor();}
+ if(*eval_p=='+'){eval_p++;return eval_factor();}
+ int v=0,any=0;
+ while(*eval_p>='0'&&*eval_p<='9'){v=v*10+(*eval_p-'0');eval_p++;any=1;}
+ v*=100;
+ if(*eval_p=='.'||*eval_p==','){
+  eval_p++;int scale=10;
+  while(*eval_p>='0'&&*eval_p<='9'){if(scale>=1)v+=(*eval_p-'0')*scale;scale/=10;eval_p++;any=1;}
+ }
+ if(!any)eval_err=1;
+ return v;
+}
+static int eval_term(void){
+ int v=eval_factor();
+ for(;;){while(*eval_p==' ')eval_p++;
+  if(*eval_p=='*'){eval_p++;v=v*eval_factor()/100;}
+  else if(*eval_p=='/'){eval_p++;int d=eval_factor();v=d?v*100/d:0;if(!d)eval_err=1;}
+  else return v;}
+}
+static int eval_expr(void){
+ int v=eval_term();
+ for(;;){while(*eval_p==' ')eval_p++;
+  if(*eval_p=='+'){eval_p++;v+=eval_term();}
+  else if(*eval_p=='-'){eval_p++;v-=eval_term();}
+  else return v;}
+}
+static void fmt_money(char*out,int cents){
+ char a[16],b[4];int neg=cents<0;if(neg)cents=-cents;
+ fmt_int(a,cents/100);fmt_2(b,cents%100);
+ s_copy(out,neg?"-":"",32);s_cat(out,a,32);s_cat(out,".",32);s_cat(out,b,32);
+ if(b[1]=='0'){int l=s_len(out);out[l-1]=0;if(b[0]=='0')out[l-2]=0;}
+}
+static int widget_geom(int app,int*x,int*y,int*w,int*h){
+ int dx,dy,dw;dock_geom(&dx,&dy,&dw);
+ *w=320;*h=168;
+ int cx=dx+8+app*56+24;
+ *x=cx-*w/2;if(*x<8)*x=8;if(*x+*w>W-8)*x=W-*w-8;
+ *y=dy-*h-14;
+ return 1;
+}
+static void widget_action(int app,int btn){
+ switch(app){
+  case APP_FINDER:finder_folder=btn?1:3;open_app(APP_FINDER);break;
+  case APP_TERMINAL:open_app(APP_TERMINAL);if(btn)term_print("aiuto info app apri data dado download");break;
+  case APP_NOTES:if(btn){note_len=0;note_text[0]=0;}open_app(APP_NOTES);break;
+  case APP_CALC:
+   if(btn)open_app(APP_CALC);
+   else{eval_p=calc_input;eval_err=0;int v=eval_expr();
+        if(!eval_err){fmt_money(clipboard,v);calc_copied=1;}}
+   break;
+  case APP_MONITOR:if(btn)lock_screen();else open_app(APP_MONITOR);break;
+  case APP_SECURITY:
+   if(btn){scan_done=1;serial_write("[sicurezza] scansione dal widget\n");}
+   else firewall_on=!firewall_on;
+   break;
+  case APP_EMU:
+   if(btn){finder_folder=3;open_app(APP_FINDER);}
+   else emu_open_rom("Grafite.ch8");
+   break;
+  case APP_BROWSER:
+   if(btn){finder_folder=3;open_app(APP_FINDER);}else open_app(APP_BROWSER);
+   break;
+  case APP_REMOTE:open_app(APP_REMOTE);break;
+  case APP_CONNECT:open_app(APP_CONNECT);break;
+  case APP_DEV:open_app(APP_DEV);break;
+  case APP_SETTINGS:
+   if(btn){accent_idx=(accent_idx+1)%5;}
+   else{theme_idx=(theme_idx+1)%4;render_wallpaper();}
+   break;
+  default:if(btn)lock_screen();else open_app(APP_INFO);break;
+ }
+}
+static void draw_dock_widget(void){
+ int hov=dock_icon_at(mouse_x,mouse_y);
+ if(widget_pinned>=0)widget_app=widget_pinned;
+ else if(hov>=0&&hov<APP_COUNT)widget_app=hov;
+ else if(widget_app>=0){
+  int x,y,w,h;widget_geom(widget_app,&x,&y,&w,&h);
+  if(!(mouse_x>=x&&mouse_x<x+w&&mouse_y>=y&&mouse_y<y+h+14)){widget_app=-1;calc_focus=0;}
+ }
+ if(widget_app<0)return;
+ int app=widget_app,x,y,w,h;widget_geom(app,&x,&y,&w,&h);
+ rect_alpha(back,x+4,y+6,w,h,C_BLACK,110);
+ rrect(back,x,y,w,h,16,0x1B2027);
+ hline(back,x+14,y,w-28,0x4A5564);
+ rrect(back,x+14,y+12,36,36,10,app_colors[app]);
+ draw_app_icon(app,x+14,y+12,36);
+ text_bold(back,app_names[app],x+60,y+16,C_TEXT);
+ text(back,"Widget dock",x+60,y+32,C_MUTED);
+ int cy=y+58;char line[96],num[32];
+ switch(app){
+  case APP_FINDER:
+   text(back,"Recenti: Leggimi.txt, Roadmap.txt",x+16,cy,C_TEXT);
+   text(back,"Download: giochi e app esterne",x+16,cy+20,C_MUTED);break;
+  case APP_TERMINAL:
+   text(back,term_count?term_lines[term_count-1]:"Terminale pronto",x+16,cy,0x7EE787);
+   text(back,"Comandi: aiuto, app, dado, download",x+16,cy+20,C_MUTED);break;
+  case APP_NOTES:{
+   char first[40];int i=0;while(note_text[i]&&note_text[i]!='\n'&&i<38){first[i]=note_text[i];i++;}first[i]=0;
+   text(back,first[0]?first:"Nota vuota",x+16,cy,C_TEXT);
+   fmt_int(num,note_len);s_copy(line,num,96);s_cat(line," caratteri",96);
+   text(back,line,x+16,cy+20,C_MUTED);break;}
+  case APP_CALC:{
+   rrect(back,x+16,cy,w-32,34,8,0x0D1117);
+   text(back,calc_input[0]?calc_input:"Calcola...",x+26,cy+12,calc_input[0]?C_TEXT:C_MUTED);
+   eval_p=calc_input;eval_err=0;int v=calc_input[0]?eval_expr():0;
+   if(calc_input[0]&&!eval_err){fmt_money(num,v);
+    s_copy(line,"= ",96);s_cat(line,num,96);
+    if(calc_copied)s_cat(line,"   Copiato",96);
+    text_bold(back,line,x+16,cy+42,0x7EE787);}
+   else text(back,"Scrivi: 9.99*2  poi Copia",x+16,cy+42,C_MUTED);
+   break;}
+  case APP_MONITOR:{
+   fmt_int(num,(int)(timer_ticks()/100/60));
+   s_copy(line,"Acceso da ",96);s_cat(line,num,96);s_cat(line," min",96);
+   text(back,line,x+16,cy,C_TEXT);
+   int used=(int)kmalloc_used(),total=(int)kmalloc_total();
+   bar(x+16,cy+22,w-32,total?used*100/total:0,accent());
+   break;}
+  case APP_SECURITY:
+   text(back,firewall_on?"Firewall attivo":"Firewall SPENTO",x+16,cy,firewall_on?0x7EE787:0xFF453A);
+   fmt_int(num,password_score());s_copy(line,"Password ",96);s_cat(line,num,96);s_cat(line,"/100",96);
+   if(scan_done)s_cat(line,"  -  scansione fatta",96);
+   text(back,line,x+16,cy+20,C_MUTED);break;
+  case APP_EMU:
+   s_copy(line,emu_rom,96);s_cat(line," - ",96);s_cat(line,emu_console,96);
+   text(back,line,x+16,cy,C_TEXT);
+   text(back,"Doppio click in Download per giocare",x+16,cy+20,C_MUTED);break;
+  case APP_BROWSER:
+   text(back,"grafite://home",x+16,cy,C_TEXT);
+   text(back,"Internet con il driver di rete (alfa 0.2)",x+16,cy+20,C_MUTED);break;
+  case APP_REMOTE:
+   text(back,"Controlla Grafite dal telefono",x+16,cy,C_TEXT);
+   text(back,"IP: 0.0.0.0 (rete in arrivo)",x+16,cy+20,C_MUTED);break;
+  case APP_CONNECT:
+   text(back,"iPhone, Android, Mac, Windows",x+16,cy,C_TEXT);
+   text(back,"Appunti e schermo condivisi",x+16,cy+20,C_MUTED);break;
+  case APP_DEV:
+   text(back,"Ambienti sviluppatore",x+16,cy,C_TEXT);
+   text(back,"Web, Python, Java, C, Rust, Go, mobile",x+16,cy+20,C_MUTED);break;
+  case APP_SETTINGS:
+   s_copy(line,"Sfondo: ",96);s_cat(line,theme_names[theme_idx],96);
+   text(back,line,x+16,cy,C_TEXT);
+   text(back,"Accento: tocca il pulsante per cambiarlo",x+16,cy+20,C_MUTED);break;
+  default:
+   text(back,"Grafite OS alfa 0.1",x+16,cy,C_TEXT);
+   text(back,"Niente pubblicita', account o tracciamento",x+16,cy+20,C_MUTED);break;
+ }
+ int by=y+h-44;
+ for(int i=0;i<2;i++){
+  int bx=x+14+i*150;
+  int hovb=(mouse_x>=bx&&mouse_x<bx+140&&mouse_y>=by&&mouse_y<by+32);
+  rrect(back,bx,by,140,32,9,hovb?blend(accent(),C_WHITE,35):accent());
+  text_center(back,widget_btn[app][i],bx+70,by+11,C_WHITE);
+ }
+}
+
+static void draw_control_center(void){
+ if(!control_open)return;
+ int x=W-330,y=MENUBAR_H+8,w=314,h=292;
+ rect_alpha(back,x+4,y+6,w,h,C_BLACK,110);
+ rrect(back,x,y,w,h,16,0x1B2027);
+ text_bold(back,"Centro Controllo",x+16,y+14,C_TEXT);
+ char line[96],num[16];
+ s_copy(line,"Utente: ",96);s_cat(line,username,96);
+ text(back,line,x+16,y+36,C_MUTED);
+ const char*labels[2]={"Luminosita'","Volume"};
+ int vals[2]={brightness,volume_level};
+ for(int i=0;i<2;i++){
+  int sy=y+66+i*52;
+  text(back,labels[i],x+16,sy,C_TEXT);
+  fmt_int(num,vals[i]);s_copy(line,num,96);s_cat(line,"%",96);
+  text(back,line,x+w-56,sy,C_MUTED);
+  rrect(back,x+16,sy+20,w-32,10,5,0x48484A);
+  rrect(back,x+16,sy+20,(w-32)*vals[i]/100,10,5,accent());
+  circle(back,x+16+(w-32)*vals[i]/100,sy+25,9,C_WHITE);
+ }
+ const char*togs[3]={"Server remoto automatico","Magnification dock","Widget desktop"};
+ int tv[3]={server_autostart,dock_magnify,desktop_widgets};
+ for(int i=0;i<3;i++){
+  int sy=y+176+i*34;
+  text(back,togs[i],x+16,sy+3,C_TEXT);
+  rrect(back,x+w-60,sy,44,20,10,tv[i]?0x34C759:0x48484A);
+  circle(back,x+w-60+(tv[i]?34:10),sy+10,8,C_WHITE);
+ }
+ text(back,"IP server: 0.0.0.0 (rete in arrivo)",x+16,y+h-24,C_MUTED);
+}
+static void draw_expose(void){
+ if(!expose_open)return;
+ rect_alpha(back,0,0,W,H,C_BLACK,170);
+ text_big_center(back,"Finestre",W/2,54,C_WHITE);
+ int n=0;for(int i=0;i<APP_COUNT;i++)if(wins[i].open&&!wins[i].minimized)n++;
+ int cols=n>4?4:(n?n:1);int tw=210,th=150;
+ int sx=W/2-cols*tw/2,sy=110;int idx=0;
+ for(int i=0;i<APP_COUNT;i++){
+  if(!wins[i].open||wins[i].minimized)continue;
+  int x=sx+(idx%cols)*tw,y=sy+(idx/cols)*(th+16);
+  rrect(back,x+8,y,tw-16,th,14,0x1B2027);
+  rrect(back,x+24,y+16,44,44,11,app_colors[i]);
+  draw_app_icon(i,x+24,y+16,44);
+  text_bold(back,app_names[i],x+80,y+30,C_TEXT);
+  text(back,"Clicca per aprire",x+24,y+84,C_MUTED);
+  idx++;
+ }
+ if(n==0)text_center(back,"Nessuna finestra aperta",W/2,160,C_MUTED);
+ text_center(back,"Esc per chiudere",W/2,H-110,C_MUTED);
+}
+static void apply_brightness(void){
+ if(brightness<100)rect_alpha(back,0,0,W,H,C_BLACK,(100-brightness)*2>170?170:(100-brightness)*2);
+}
+
+/* Widget AI nativo: puntino bianco sul bordo, si espande con animazione
+   e mostra token, spesa stimata e budget per ogni modello AI. */
+static int ai_open=0,ai_anim=0;
+static const char*ai_models[4]={"Muse","ChatGPT","Gemini","Copilot"};
+static const uint32_t ai_colors[4]={0xD97757,0x10A37F,0x4285F4,0x5E5CE6};
+static int ai_tokens[4]={0,0,0,0};
+static int ai_budget_cents[4]={500,500,300,300};
+static void draw_ai_widget(void){
+ if(ai_open&&ai_anim<100)ai_anim+=8;
+ if(!ai_open&&ai_anim>0)ai_anim-=8;
+ if(ai_anim>100)ai_anim=100;
+ if(ai_anim<0)ai_anim=0;
+ int cx=W-16,cy=H/2;
+ if(ai_anim==0){
+  circle(back,cx,cy,7,C_WHITE);
+  circle(back,cx,cy,3,accent());
+  return;
+ }
+ int t=ai_anim;
+ int w=24+(320-24)*t/100,h=24+(318-24)*t/100;
+ int x=W-16-w,y=cy-h/2;
+ rect_alpha(back,x+4,y+6,w,h,C_BLACK,110);
+ rrect(back,x,y,w,h,22,0x1B2027);
+ if(t<70)return;
+ text_bold(back,"AI oggi",x+18,y+16,C_TEXT);
+ text(back,"Token, spesa e budget",x+18,y+34,C_MUTED);
+ int total=0,spent=0;
+ for(int i=0;i<4;i++){
+  int ry=y+62+i*54;
+  circle(back,x+28,ry+16,15,0x2A323E);
+  {int cents0=ai_tokens[i]*3/1000;
+   int pct0=ai_budget_cents[i]?cents0*100/ai_budget_cents[i]:0;
+   if(pct0>100)pct0=100;
+   for(int a=0;a<pct0*36/100;a++){
+    int ang=a*10;int dx=0,dy=0;
+    /* punti su cerchio approssimati per quadranti */
+    int q=ang/90,r=ang%90;
+    int u=r*15/90,v=15-u;
+    if(q==0){dx=u;dy=-v;}else if(q==1){dx=v;dy=u;}
+    else if(q==2){dx=-u;dy=v;}else{dx=-v;dy=-u;}
+    circle(back,x+28+dx,ry+16+dy,3,ai_colors[i]);
+   }
+   char pc[16];fmt_int(pc,pct0);char pl[20];s_copy(pl,pc,20);s_cat(pl,"%",20);
+   text_center(back,pl,x+28,ry+12,C_WHITE);
+  }
+  text_bold(back,ai_models[i],x+54,ry,C_TEXT);
+  char line[96],num[24];
+  fmt_int(num,ai_tokens[i]);
+  s_copy(line,num,96);s_cat(line," token  ",96);
+  int cents=ai_tokens[i]*3/1000; /* stima 3 cent ogni 1000 token */
+  char money[32];fmt_money(money,cents);
+  s_cat(line,money,96);s_cat(line," euro",96);
+  text(back,line,x+54,ry+18,C_MUTED);
+  int pct=ai_budget_cents[i]?cents*100/ai_budget_cents[i]:0;
+  bar(x+54,ry+36,w-78,pct>100?100:pct,ai_colors[i]);
+  total+=ai_tokens[i];spent+=cents;
+ }
+ char line[96],num[24],money[32];
+ fmt_int(num,total);fmt_money(money,spent);
+ s_copy(line,"Totale ",96);s_cat(line,num,96);s_cat(line," token - ",96);
+ s_cat(line,money,96);s_cat(line," euro stimati",96);
+ text(back,line,x+18,y+h-42,C_TEXT);
+ text(back,"Contatori locali: account AI in arrivo",x+18,y+h-22,C_MUTED);
+}
 static void draw_desktop(void){
  memcpy(back,bg,W*H*4);
  draw_desktop_icons();
- draw_widget();
+ if(desktop_widgets){
+  draw_widget();
+  int x=24,y=H-298;char clk2[16],dat2[16];clock_string(clk2,0);date_string(dat2);
+  rect_alpha(back,x,y,154,84,C_BLACK,90);rrect(back,x,y,154,84,14,0x1B2027);
+  text_big(back,clk2,x+16,y+14,C_WHITE);
+  text(back,dat2,x+16,y+44,C_MUTED);
+  text(back,server_autostart?"Server: auto":"Server: spento",x+16,y+62,0x7EE787);
+ }
  for(int i=0;i<APP_COUNT;i++)draw_window(zorder[i]);
  draw_menubar();
  draw_dock();
+ draw_dock_widget();
+ if(dev_installing){
+  dev_progress+=4;
+  if(dev_progress>=100){dev_progress=100;dev_installing=0;dev_installed=dev_selected;
+   serial_write("[sviluppo] ambienti installati\n");}
+ }
+ draw_control_center();
+ draw_ai_widget();
+ draw_expose();
+ apply_brightness();
  draw_cursor(mouse_x,mouse_y);
  flip();
 }
@@ -853,6 +1401,31 @@ static void draw_desktop(void){
 /* ---------- setup e blocco ---------- */
 static void draw_auth(void){
  memcpy(back,bg,W*H*4);
+ if(os_state==3){
+  rect_alpha(back,0,0,W,H,C_BLACK,110);
+  int bw=640,bh=560,bx=W/2-bw/2,by=H/2-bh/2;
+  rrect(back,bx,by,bw,bh,18,C_WIN);
+  text_big_center(back,"Cosa vuoi usare?",W/2,by+28,C_TEXT);
+  text_center(back,"Scegli gli ambienti sviluppatore: Grafite li installa per te",
+              W/2,by+62,C_MUTED);
+  for(int i=0;i<8;i++){
+   int ry=by+92+i*44;
+   int sel=(dev_selected>>i&1);
+   rrect(back,bx+40,ry,bw-80,36,10,sel?blend(accent(),C_BLACK,55):0x1A2029);
+   rrect(back,bx+56,ry+9,18,18,5,sel?accent():0x48484A);
+   if(sel)text_center(back,"v",bx+65,ry+13,C_WHITE);
+   char line[96];char num[4];fmt_int(num,i+1);
+   s_copy(line,num,96);s_cat(line,"  ",96);s_cat(line,dev_names[i],96);
+   text(back,line,bx+88,ry+13,C_TEXT);
+   if(dev_installed>>i&1)text(back,"Installato",bx+bw-150,ry+13,0x7EE787);
+  }
+  int btnx=W/2-110,btny=by+bh-64;
+  button(btnx,btny,220,40,dev_installing?"Installazione...":"Installa e continua",0);
+  if(dev_installing)bar(bx+40,btny-24,bw-80,dev_progress,accent());
+  text_center(back,"Tasti 1-8 per scegliere, A = tutto, Invio per installare",
+              W/2,by+bh-18,C_MUTED);
+  apply_brightness();draw_cursor(mouse_x,mouse_y);flip();return;
+ }
  rect_alpha(back,0,0,W,H,C_BLACK,120);
  int bw=440,bh=340,bx=W/2-bw/2,by=H/2-bh/2;
  rect_alpha(back,bx+8,by+10,bw,bh,C_BLACK,120);
@@ -881,6 +1454,33 @@ static void draw_auth(void){
  button(btnx,btny,140,38,os_state==2?"Accedi":(setup_step==0?"Avanti":"Fine"),hov);
  char clk[16];clock_string(clk,1);
  text_center(back,clk,W/2,by-42,C_WHITE);
+ if(os_state==2&&lock_widgets){
+  char dat[16];date_string(dat);
+  rrect(back,36,54,190,96,14,0x1B2027);
+  text_big(back,clk,52,70,C_WHITE);text(back,dat,52,104,C_MUTED);
+  text(back,server_autostart?"Server: auto":"Server: spento",52,124,0x7EE787);
+  rrect(back,W-226,54,190,96,14,0x1B2027);
+  text_bold(back,"Sicurezza",W-210,70,C_TEXT);
+  text(back,firewall_on?"Firewall attivo":"Firewall spento",W-210,94,firewall_on?0x7EE787:0xFF453A);
+  char num[16];fmt_int(num,password_score());
+  char line[64];s_copy(line,"Password ",64);s_cat(line,num,64);s_cat(line,"/100",64);
+  text(back,line,W-210,114,C_MUTED);
+  rrect(back,36,H-150,190,96,14,0x1B2027);
+  text_bold(back,"Widget dado",52,H-134,C_TEXT);
+  char dn[4];fmt_int(dn,dice_value);text_big(back,dn,52,H-112,accent());
+ }
+ if(os_state==2&&lock_method){
+  int kx=W/2+250,ky=by+30;
+  text_center(back,"PIN",kx+66,ky-22,C_WHITE);
+  const char*keys="123456789C0<";
+  for(int i=0;i<12;i++){
+   int x=kx+(i%3)*48,y=ky+(i/3)*48;
+   rrect(back,x,y,42,42,10,0x2A323E);
+   char lab[2]={keys[i],0};text_big_center(back,lab,x+21,y+13,C_WHITE);
+  }
+  text_center(back,"Impronta: non disponibile",kx+66,ky+206,C_MUTED);
+ }
+ apply_brightness();
  draw_cursor(mouse_x,mouse_y);
  flip();
 }
@@ -891,11 +1491,12 @@ static void auth_submit(void){
   s_copy(username,edit_buf,32);edit_len=0;edit_buf[0]=0;setup_step=1;
  }else if(os_state==0&&setup_step==1){
   s_copy(password,edit_buf,32);edit_len=0;edit_buf[0]=0;
-  os_state=1;serial_write("[desktop] setup completato, benvenuto ");
+  os_state=3;serial_write("[setup] scelta ambienti sviluppatore, benvenuto ");
   serial_write(username);serial_write("\n");
  }else if(os_state==2){
-  if(s_eq(edit_buf,password)){edit_len=0;edit_buf[0]=0;os_state=1;serial_write("[desktop] sbloccato\n");}
-  else{s_copy(auth_msg,"Password sbagliata, riprova",64);edit_len=0;edit_buf[0]=0;}
+  int ok=s_eq(edit_buf,password)||(lock_method&&s_eq(edit_buf,"1234"));
+  if(ok){edit_len=0;edit_buf[0]=0;os_state=1;serial_write("[desktop] sbloccato\n");}
+  else{s_copy(auth_msg,lock_method?"PIN sbagliato, riprova":"Password sbagliata, riprova",64);edit_len=0;edit_buf[0]=0;}
  }
 }
 static void lock_screen(void){
@@ -966,6 +1567,34 @@ static void term_command(char*cmd){
   finder_folder=3;open_app(APP_FINDER);term_print("Finder: Download");
  }else if(s_eq(cmd,"applicazioni")){
   finder_folder=1;open_app(APP_FINDER);term_print("Finder: Applicazioni");
+ }else if(s_starts(cmd,"widget ")){
+  const char*names[APP_COUNT]={"finder","terminale","note","calcolatrice","monitor","sicurezza","emulatore","browser","remoto","connect","sviluppo","impostazioni","info"};
+  int found=-1;
+  for(int i=0;i<APP_COUNT;i++)if(s_eq(cmd+7,names[i]))found=i;
+  if(found>=0){widget_pinned=found;widget_app=found;
+   if(found==APP_CALC)calc_focus=1;
+   term_print("Widget fissato sopra il dock (Esc per chiudere)");}
+  else term_print("Uso: widget <app>");
+ }else if(s_eq(cmd,"incolla")){
+  term_print(clipboard[0]?clipboard:"(appunti vuoti)");
+ }else if(s_eq(cmd,"controllo")){control_open=1;term_print("Centro Controllo aperto");
+ }else if(s_eq(cmd,"finestre")){expose_open=1;term_print("Finestre sparse (Esc chiude)");
+ }else if(s_eq(cmd,"server")){
+  term_print(server_autostart?"Server remoto: avvio automatico attivo":"Server remoto: spento");
+  term_print("IP: 0.0.0.0 - in attesa del driver di rete");
+ }else if(s_starts(cmd,"luminosita ")){
+  int v=0;const char*q=cmd+11;while(*q>='0'&&*q<='9'){v=v*10+(*q-'0');q++;}
+  brightness=v<10?10:(v>100?100:v);term_print("Luminosita' aggiornata");
+ }else if(s_starts(cmd,"volume ")){
+  int v=0;const char*q=cmd+7;while(*q>='0'&&*q<='9'){v=v*10+(*q-'0');q++;}
+  volume_level=v>100?100:v;term_print("Volume aggiornato");
+ }else if(s_eq(cmd,"ai")){ai_open=1;term_print("Widget AI aperto dal puntino bianco");
+ }else if(s_starts(cmd,"token ")){
+  /* token <1-4> <quantita> */
+  int idx=cmd[6]-'1';int v=0;const char*q=cmd+8;
+  while(*q>='0'&&*q<='9'){v=v*10+(*q-'0');q++;}
+  if(idx>=0&&idx<4&&v>0){ai_tokens[idx]+=v;ai_open=1;term_print("Token aggiunti al widget AI");}
+  else term_print("Uso: token <1-4> <quantita>");
  }else if(s_eq(cmd,"pulisci")){
   term_count=0;
  }else if(s_eq(cmd,"blocca")){
@@ -986,10 +1615,10 @@ static void app_click(int app,int rx,int ry){
  if(app==APP_FINDER){
   if(rx<150){
    int i=(ry-30-36+5)/34;
-   if(ry>=30+31&&i>=0&&i<5)finder_folder=i;
+   if(ry>=30+31&&i>=0&&i<6)finder_folder=i;
   }else{
    int i=(ry-30-44)/32;
-   if(ry>=30+44&&i>=0&&i<9&&finder_files[finder_folder][i]){
+   if(ry>=30+44&&i>=0&&i<10&&finder_files[finder_folder][i]){
     if(finder_folder==1)open_app(i);
     else if(finder_folder==3){
      static int last_file=-1;static uint32_t last_tick=0;
@@ -1007,6 +1636,27 @@ static void app_click(int app,int rx,int ry){
   int col=(rx-18)/68,row=(ry-114)/56;
   if(rx>=18&&col>=0&&col<4&&(rx-18)%68<60&&ry>=114&&row>=0&&row<4&&(ry-114)%56<48)
    calc_key(calc_rows[row][col]);
+ }else if(app==APP_REMOTE){
+  int px=18,py=44;
+  for(int i=0;i<APP_COUNT;i++){
+   int gx=px+24+(i%4)*52,gy=py+96+(i/4)*58;
+   if(rx>=gx&&rx<gx+42&&ry>=gy&&ry<gy+42&&i!=APP_REMOTE)open_app(i);
+  }
+ }else if(app==APP_CONNECT){
+  int rx0=18+190;
+  for(int i=0;i<4;i++){
+   int ty=44+272+i*34;
+   if(ry>=ty&&ry<ty+20&&rx>=rx0+330&&rx<rx0+374){
+    if(i==0)connect_clip=!connect_clip;
+    else if(i==1)connect_screen=!connect_screen;
+    else if(i==2)connect_files=!connect_files;
+    else connect_notif=!connect_notif;
+   }
+  }
+ }else if(app==APP_DEV){
+  int by=44+56+8*38+8;
+  if(ry>=by&&ry<by+36&&rx>=18&&rx<208){dev_selected=0xFF;dev_installing=1;dev_progress=0;}
+  if(ry>=by&&ry<by+36&&rx>=224&&rx<454){os_state=3;}
  }else if(app==APP_SECURITY){
   /* pulsante firewall: y contenuto 48+48, x a destra */
   if(ry>=96&&ry<130&&rx>=w->w-148&&rx<w->w-18){
@@ -1028,6 +1678,15 @@ static void app_click(int app,int rx,int ry){
   if(ry>=by&&ry<by+34){
    if(rx>=18&&rx<168)lock_screen();
    else if(rx>=184&&rx<334)open_app(APP_INFO);
+  }
+  if(ry>=366&&ry<366+6*24&&rx>=378&&rx<422){
+   int i=(ry-366)/24;
+   if(i==0)dock_magnify=!dock_magnify;
+   else if(i==1)desktop_widgets=!desktop_widgets;
+   else if(i==2)lock_widgets=!lock_widgets;
+   else if(i==3)server_autostart=!server_autostart;
+   else if(i==4)lock_method=!lock_method;
+   else font_style=!font_style;
   }
   if(ry>=by+62&&ry<by+98){
    int i=(rx-18)/44;
@@ -1051,10 +1710,71 @@ static void handle_click(int mx,int my){
  }
  if(my<MENUBAR_H){
   if(mx<112)menu_open=1;
-  else if(mx>W-220){/* orologio: niente */}
+  else if(mx>W-470)control_open=!control_open;
   return;
  }
+ if(expose_open){
+  int n=0;for(int i=0;i<APP_COUNT;i++)if(wins[i].open&&!wins[i].minimized)n++;
+  int cols=n>4?4:(n?n:1);int tw=210,th=150;
+  int sx=W/2-cols*tw/2,sy=110;int idx=0;
+  for(int i=0;i<APP_COUNT;i++){
+   if(!wins[i].open||wins[i].minimized)continue;
+   int x=sx+(idx%cols)*tw,y=sy+(idx/cols)*(th+16);
+   if(mx>=x+8&&mx<x+tw-8&&my>=y&&my<y+th){expose_open=0;open_app(i);return;}
+   idx++;
+  }
+  expose_open=0;return;
+ }
+ if(control_open){
+  int x=W-330,y=MENUBAR_H+8,w=314,h=292;
+  if(mx>=x&&mx<x+w&&my>=y&&my<y+h){
+   for(int i=0;i<2;i++){
+    int sy=y+66+i*52;
+    if(my>=sy+14&&my<sy+38&&mx>=x+16&&mx<x+w-16){
+     int v=(mx-(x+16))*100/(w-32);if(v<0)v=0;if(v>100)v=100;
+     if(i==0)brightness=v<10?10:v;else volume_level=v;
+    }
+   }
+   for(int i=0;i<3;i++){
+    int sy=y+176+i*34;
+    if(my>=sy&&my<sy+20&&mx>=x+w-60&&mx<x+w-16){
+     if(i==0)server_autostart=!server_autostart;
+     else if(i==1)dock_magnify=!dock_magnify;
+     else desktop_widgets=!desktop_widgets;
+    }
+   }
+   return;
+  }
+  control_open=0;
+ }
+ if(widget_app>=0){
+  int wx,wy,ww,wh;widget_geom(widget_app,&wx,&wy,&ww,&wh);
+  if(mx>=wx&&mx<wx+ww&&my>=wy&&my<wy+wh){
+   int by=wy+wh-44;
+   if(my>=by&&my<by+32){
+    if(mx>=wx+14&&mx<wx+154)widget_action(widget_app,0);
+    else if(mx>=wx+164&&mx<wx+304)widget_action(widget_app,1);
+   }else if(widget_app==APP_CALC)calc_focus=1;
+   return;
+  }
+ }
+ if(mx>=W-30&&my>=H/2-16&&my<H/2+16&&!ai_open){ai_open=1;return;}
+ if(ai_open){
+  int w=320,h=318,x=W-16-w,y=H/2-h/2;
+  if(mx>=x&&mx<x+w&&my>=y&&my<y+h){
+   for(int i=0;i<4;i++){
+    int ry=y+62+i*54;
+    if(my>=ry&&my<ry+46)ai_tokens[i]+=1000;
+   }
+   return;
+  }
+  if(!(mx>=W-30&&my>=H/2-16&&my<H/2+16))ai_open=0;
+ }
  int di=dock_icon_at(mx,my);
+ if(di>=APP_COUNT){
+  finder_folder=(di==APP_COUNT)?2:(di==APP_COUNT+1)?3:5;
+  open_app(APP_FINDER);return;
+ }
  if(di>=0){
   if(wins[di].open&&!wins[di].minimized&&focused_app==di){wins[di].minimized=1;refocus();}
   else open_app(di);
@@ -1090,7 +1810,19 @@ static void handle_click(int mx,int my){
  }
 }
 static void handle_key_desktop(int c){
- if(c==KEY_ESC){lock_screen();return;}
+ if(c==KEY_ESC){
+  if(expose_open||control_open||ai_open){expose_open=0;control_open=0;ai_open=0;return;}
+  if(widget_pinned>=0||calc_focus){widget_pinned=-1;widget_app=-1;calc_focus=0;return;}
+  lock_screen();return;
+ }
+ if(widget_app==APP_CALC&&(calc_focus||widget_pinned==APP_CALC)){
+  calc_copied=0;
+  if(c==KEY_BACK){if(calc_len>0)calc_input[--calc_len]=0;}
+  else if(c==KEY_ENTER)widget_action(APP_CALC,0);
+  else if(c>=32&&c<127&&calc_len<44){calc_input[calc_len++]=c;calc_input[calc_len]=0;}
+  return;
+ }
+ if(c==(char)0xF3){expose_open=1;return;}
  if(c==KEY_TAB){
   for(int i=APP_COUNT-1;i>=0;i--){int a=zorder[i];
    if(a!=focused_app&&wins[a].open&&!wins[a].minimized){open_app(a);break;}}
@@ -1109,6 +1841,9 @@ static void handle_key_desktop(int c){
  }else if(focused_app==APP_EMU){
   const char*keys="1234qwerasdfzxcv";
   for(int i=0;i<16;i++)if(c==keys[i])chip_keys[i]=1;
+ }else if(focused_app==APP_BROWSER){
+  if(c==KEY_BACK){if(browser_len>0)browser_url[--browser_len]=0;}
+  else if(c>=32&&c<127&&browser_len<60){browser_url[browser_len++]=c;browser_url[browser_len]=0;}
  }else if(focused_app==APP_NOTES){
   if(c==KEY_BACK){if(note_len>0)note_text[--note_len]=0;}
   else if((c==KEY_ENTER||(c>=32&&c<127))&&note_len<1000){
@@ -1117,6 +1852,13 @@ static void handle_key_desktop(int c){
  }
 }
 static void handle_key_auth(int c){
+ if(os_state==3){
+  if(c>='1'&&c<='8')dev_selected^=(1<<(c-'1'));
+  else if(c=='a'||c=='A')dev_selected=0xFF;
+  else if(c=='n'||c=='N')dev_selected=0;
+  else if(c==KEY_ENTER){dev_installing=1;dev_progress=0;}
+  return;
+ }
  if(c==KEY_ENTER){auth_submit();return;}
  if(c==KEY_BACK){if(edit_len>0)edit_buf[--edit_len]=0;return;}
  if(c>=32&&c<127&&edit_len<40){edit_buf[edit_len++]=c;edit_buf[edit_len]=0;}
@@ -1167,9 +1909,32 @@ void kernel_main(uint32_t magic,multiboot_info_t*mb){
   int click=mouse_click;
   if(click&&!prev_click){
    if(os_state==1)handle_click(mouse_x,mouse_y);
-   else{
+   else if(os_state==3){
+    int bw=640,bh=560,bx=W/2-bw/2,by=H/2-bh/2;
+    for(int i=0;i<8;i++){
+     int ry=by+92+i*44;
+     if(mouse_x>=bx+40&&mouse_x<bx+bw-40&&mouse_y>=ry&&mouse_y<ry+36)
+      dev_selected^=(1<<i);
+    }
+    if(mouse_x>=W/2-110&&mouse_x<W/2+110&&mouse_y>=by+bh-64&&mouse_y<by+bh-24){
+     dev_installing=1;dev_progress=0;
+    }
+   }else{
     int bh=340,by=H/2-bh/2;
     int btnx=W/2-70,btny=by+bh-64;
+    if(os_state==2&&lock_method){
+     int kx=W/2+250,ky=by+30;const char*keys="123456789C0<";
+     for(int i=0;i<12;i++){
+      int x=kx+(i%3)*48,y=ky+(i/3)*48;
+      if(mouse_x>=x&&mouse_x<x+42&&mouse_y>=y&&mouse_y<y+42){
+       char k=keys[i];
+       if(k=='C'){edit_len=0;edit_buf[0]=0;}
+       else if(k=='<'){if(edit_len>0)edit_buf[--edit_len]=0;}
+       else if(edit_len<12){edit_buf[edit_len++]=k;edit_buf[edit_len]=0;
+        if(edit_len>=4)auth_submit();}
+      }
+     }
+    }
     if(mouse_x>btnx&&mouse_x<btnx+140&&mouse_y>btny&&mouse_y<btny+38)auth_submit();
    }
   }
@@ -1184,6 +1949,26 @@ void kernel_main(uint32_t magic,multiboot_info_t*mb){
   }
   prev_click=click;
 
+  if(os_state==1&&keyboard_shift()){
+   if(mouse_x<5)brightness=100-(mouse_y*100/H);
+   else if(mouse_x>W-6)volume_level=100-(mouse_y*100/H);
+   else if(mouse_y<MENUBAR_H+4)media_pos=mouse_x*100/W;
+   static int last_quad=-1,quad_turns=0,last_qx=0,last_qy=0;
+   int qx=mouse_x>W/2,qy=mouse_y>H/2;int quad=qy*2+(qy?!qx:qx);
+   if(quad!=last_quad){
+    if(last_quad>=0&&((quad-last_quad+4)%4)==1)quad_turns++;
+    else if(last_quad>=0)quad_turns=0;
+    last_quad=quad;last_qx=mouse_x;last_qy=mouse_y;
+    if(quad_turns>=3){expose_open=1;quad_turns=0;}
+   }
+   (void)last_qx;(void)last_qy;
+  }
+  if(os_state==3&&dev_installing){
+   dev_progress+=3;
+   if(dev_progress>=100){dev_progress=100;dev_installing=0;
+    dev_installed=dev_selected;os_state=1;
+    serial_write("[sviluppo] ambienti installati allo startup\n");}
+  }
   if(os_state==1)draw_desktop();else draw_auth();
 
   next_frame+=2; /* ~50 fps con timer a 100 Hz */

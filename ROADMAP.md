@@ -38,6 +38,19 @@ framebuffer, due finestre incorporate nel kernel, setup e blocco schermo.
   Nintendo DS, Nintendo 3DS. Servono filesystem e caricamento ROM vere
   da disco prima di poter giocare file scaricati.
 
+### Server remoto e personalizzazione
+- Server automatico all'avvio (impostabile): con il driver di rete l'IP
+  comparira' nella barra in alto; collegandosi si vedranno schermo e
+  controller stile Steam Deck. Oggi stato e IP segnaposto 0.0.0.0 onesti.
+- Barra in alto: server/IP, wifi, batteria/AC, volume, luminosita',
+  Centro Controllo con slider e interruttori.
+- Dock: widget per ogni app, cartelle Documenti/Download, Cestino,
+  magnification opzionale.
+- Browser interno grafite://, widget desktop e schermata di blocco,
+  blocco con PIN o password (impronta se l'hardware la offre),
+  gesti bordi con Shift (luminosita'/volume/scrubber) e F3/cerchio
+  per spargere le finestre.
+
 ### alfa 0.2 — fondamenta moderne
 - Passaggio a x86_64 (long mode) e avvio UEFI oltre a GRUB.
 - Memoria fisica vera (mappa Multiboot/UEFI), paging completo, heap con free.

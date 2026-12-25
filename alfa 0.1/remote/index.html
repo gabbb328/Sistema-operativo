@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grafite Connect</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1c110a">
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:-apple-system,system-ui,sans-serif;background:#1c110a;color:#fff;
+       min-height:100dvh;padding:20px 16px 110px}
+  h1{font-size:44px;margin:8px 0 0;font-weight:700}
+  .sub{opacity:.75;margin:4px 0 18px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .app{border:0;border-radius:18px;aspect-ratio:1;color:#fff;font-size:26px;cursor:pointer}
+  .app:active{transform:scale(.94)}
+  .label{font-size:11px;text-align:center;opacity:.85;margin-top:4px}
+  .card{background:rgba(255,255,255,.09);border-radius:20px;padding:16px;margin-top:16px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  input[type=range]{width:100%;accent-color:#ff6482;height:36px}
+  .dock{position:fixed;left:12px;right:12px;bottom:12px;background:rgba(20,20,24,.72);
+        backdrop-filter:blur(18px);border-radius:26px;padding:12px;display:flex;gap:10px;
+        transform:translateY(78%);transition:transform .25s}
+  .dock.open{transform:none}
+  .dock button{flex:1;border:0;border-radius:16px;padding:14px 4px;background:rgba(255,255,255,.14);color:#fff}
+  .pad{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:center}
+  .dpad{position:relative;height:130px}
+  .dpad button,.abxy button{position:absolute;border:0;color:#fff;cursor:pointer}
+  .dpad button{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.16);font-size:18px}
+  .abxy{position:relative;height:130px}
+  .abxy button{width:52px;height:52px;border-radius:50%;font-weight:700}
+  .toast{position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#111;
+         padding:8px 16px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="toast" id="toast"></div>
+<h1 id="clock">--:--</h1>
+<p class="sub">Controlla Grafite dal telefono</p>
+
+<div class="grid" id="apps"></div>
+
+<div class="card">
+  <div class="row"><strong>Agente Dino</strong><span id="agent">Pronto</span></div>
+  <div class="row" style="margin-top:10px"><span>Timer</span><span id="timer">0s</span></div>
+  <div class="row"><span>Musica</span><span>Nessuna riproduzione</span></div>
+</div>
+
+<div class="card">
+  <strong>Manopole di controllo</strong>
+  <label>Luminosità <input type="range" id="brightness" min="10" max="100" value="100"></label>
+  <label>Volume <input type="range" id="volume" min="0" max="100" value="60"></label>
+</div>
+
+<div class="card">
+  <strong>Grafite Connect</strong>
+  <p style="opacity:.75">Copia e incolla universale, schermo, file e notifiche tra Grafite e questo dispositivo.</p>
+  <label>Appunti da inviare a Grafite
+    <textarea id="clip" rows="3" style="width:100%;border-radius:12px;border:0;padding:10px"></textarea>
+  </label>
+  <div class="row">
+    <button id="sendClip" style="border:0;border-radius:999px;padding:10px 16px;background:#30d158;color:#fff">Invia appunti</button>
+    <button id="getClip" style="border:0;border-radius:999px;padding:10px 16px;background:rgba(255,255,255,.16);color:#fff">Ricevi appunti</button>
+  </div>
+  <label style="display:block;margin-top:12px">Invia file o foto
+    <input type="file" id="file" style="width:100%">
+  </label>
+  <img id="screen" alt="Schermo Grafite" style="width:100%;border-radius:14px;margin-top:12px;background:#000;min-height:120px">
+  <button id="refreshScreen" style="border:0;border-radius:999px;padding:10px 16px;background:rgba(255,255,255,.16);color:#fff">Aggiorna schermo</button>
+</div>
+
+<div class="card">
+  <strong>Controller</strong>
+  <div class="pad">
+    <div class="dpad">
+      <button style="left:43px;top:0" data-key="up">▲</button>
+      <button style="left:0;top:43px" data-key="left">◀</button>
+      <button style="left:86px;top:43px" data-key="right">▶</button>
+      <button style="left:43px;top:86px" data-key="down">▼</button>
+    </div>
+    <div class="abxy">
+      <button style="right:52px;top:0;background:#0a84ff" data-key="x">X</button>
+      <button style="right:0;top:39px;background:#ff453a" data-key="a">A</button>
+      <button style="right:104px;top:39px;background:#34c759" data-key="y">Y</button>
+      <button style="right:52px;top:78px;background:#f5c542" data-key="b">B</button>
+    </div>
+  </div>
+</div>
+
+<nav class="dock" id="dock">
+  <button data-act="dock">Dock</button>
+  <button data-act="expose">Finestre</button>
+  <button data-act="lock">Blocca</button>
+  <button data-act="screenshot">Schermo</button>
+</nav>
+
+<script>
+const apps=[["Finder","#2e9be6","☺"],["Terminale","#22272e",">_"],["Note","#f5c542","☰"],
+["Calcolatrice","#ff9f0a","="],["Monitor","#34c759","∿"],["Sicurezza","#ff453a","⛨"],
+["Emulatore","#bf5af2","🎮"],["Browser","#0a84ff","◎"],["Remoto","#ff6482","▣"],
+["Impostazioni","#8e8e93","⚙"],["Info","#5e5ce6","i"]];
+const toast=document.getElementById('toast');
+function show(msg){toast.textContent=msg;toast.classList.add('show');
+  setTimeout(()=>toast.classList.remove('show'),1400)}
+async function send(path,data){
+  try{await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(data||{})})}catch(e){/* anteprima senza server */}
+}
+const grid=document.getElementById('apps');
+apps.forEach(([name,color,glyph])=>{
+  const wrap=document.createElement('div');
+  const b=document.createElement('button');b.className='app';b.style.background=color;b.textContent=glyph;
+  b.onclick=()=>{show('Avvio '+name);send('/api/launch',{app:name})};
+  const l=document.createElement('div');l.className='label';l.textContent=name;
+  wrap.append(b,l);grid.append(wrap);
+});
+let seconds=0;setInterval(()=>{seconds++;
+  document.getElementById('timer').textContent=seconds+'s';
+  const d=new Date();
+  document.getElementById('clock').textContent=
+    String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+},1000);
+document.getElementById('brightness').oninput=e=>send('/api/brightness',{value:+e.target.value});
+document.getElementById('volume').oninput=e=>send('/api/volume',{value:+e.target.value});
+document.querySelectorAll('[data-key]').forEach(b=>{
+  b.onclick=()=>{show(b.dataset.key.toUpperCase());send('/api/key',{key:b.dataset.key})};
+});
+const dock=document.getElementById('dock');
+dock.addEventListener('click',e=>{
+  if(e.target.dataset.act==='dock'){dock.classList.toggle('open');return}
+  if(e.target.dataset.act){show(e.target.textContent);send('/api/'+e.target.dataset.act,{})}
+});
+document.getElementById('sendClip').onclick=async()=>{
+  const text=document.getElementById('clip').value;
+  try{await navigator.clipboard.writeText(text)}catch(e){}
+  send('/api/clipboard',{text});show('Appunti inviati')};
+document.getElementById('getClip').onclick=async()=>{
+  try{const r=await fetch('/api/clipboard');const d=await r.json();
+    document.getElementById('clip').value=d.text||'';
+    await navigator.clipboard.writeText(d.text||'')}catch(e){show('Server non raggiungibile')}};
+document.getElementById('file').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const fd=new FormData();fd.append('file',f);
+  fetch('/api/files',{method:'POST',body:fd}).catch(()=>{});
+  show('Invio '+f.name)};
+document.getElementById('refreshScreen').onclick=()=>{
+  document.getElementById('screen').src='/api/screen.png?t='+Date.now()};
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
