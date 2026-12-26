@@ -58,10 +58,13 @@ framebuffer, due finestre incorporate nel kernel, setup e blocco schermo.
 - Driver rete e1000 con DHCP (IP vero in barra in alto) e disco
   AHCI in lettura, verificati in QEMU. NVMe e virtio in seguito.
 
-### alfa 0.3 — processi e app native
-- Scheduler, processi separati (ring 3), syscall Grafite.
-- Filesystem su disco (prima in sola lettura, poi lettura/scrittura).
-- Caricatore ELF per app native Grafite: le app interne diventano programmi veri.
+### alfa 0.3 — roadmap 0.3-0.6 compattata (primo strato fatto)
+- Setup stile Ubuntu, processi ring-3, syscall, scheduler cooperativo.
+- Filesystem FAT su AHCI in lettura/scrittura, ELF nativo/Linux statico.
+- Internet HTTP nel Browser (TCP/IP/DNS), PE Windows e Mach-O macOS
+  console statici eseguiti davvero, porting ARM64 QEMU virt.
+- Resta: GUI esterne, librerie dinamiche, HTTPS, desktop ARM, app
+  interne come programmi separati.
 
 ### alfa 0.4 — prime app Linux
 - Sottoinsieme delle syscall Linux x86_64: programmi ELF statici da terminale

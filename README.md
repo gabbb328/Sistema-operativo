@@ -9,7 +9,11 @@ macOS (Intel e Apple Silicon), un passo alla volta — vedi [ROADMAP.md](ROADMAP
 
 ## Versioni
 
-- **`alfa 0.2/`** — versione attuale: kernel x86_64 (long mode) con
+- **`alfa 0.3/`** — versione attuale: setup stile Ubuntu, processi
+  ring-3 con syscall, filesystem FAT su disco, internet HTTP nel
+  Browser, programmi console Linux/Windows/macOS eseguiti davvero,
+  porting ARM64 in `alfa 0.3/arm64/`.
+- **`alfa 0.2/`** — fondamenta: kernel x86_64 (long mode) con
   avvio GRUB e UEFI, memoria fisica vera, paging, heap con free,
   rete e1000 con DHCP e disco AHCI in lettura. Stesse app e desktop
   di alfa 0.1. Compila con `make`, si prova con `make run` (QEMU).
@@ -17,7 +21,7 @@ macOS (Intel e Apple Silicon), un passo alla volta — vedi [ROADMAP.md](ROADMAP
 - **`alfa 0.0/`** — prima versione: kernel x86 32 bit con due finestre
   incorporate, setup e blocco schermo.
 
-## Funzioni (alfa 0.2, ereditate da alfa 0.1)
+## Funzioni (alfa 0.3, ereditate da alfa 0.1/0.2)
 
 ### Desktop stile macOS
 - Barra menu con logo, app attiva, menu File/Modifica/Vista/Aiuto,
@@ -91,6 +95,24 @@ anelli percentuali, token usati, spesa stimata e budget per Muse,
 ChatGPT, Gemini e Copilot. Contatori locali per ora
 (`token 1 42000` nel Terminale), collegamento agli account AI con la rete.
 
+### Alfa 0.3 (roadmap 0.3-0.6 compattata, primo strato reale)
+- Setup iniziale stile Ubuntu: lingua, layout tastiera (IT/US vero),
+  nome utente, password, fuso orario, ambienti sviluppatore
+- Processi ring-3 veri con TSS, syscall Grafite/Linux (int 0x80 e
+  istruzione syscall), scheduler cooperativo con task contatore
+- Filesystem FAT16/32 su disco AHCI: lista, lettura e scrittura file
+  (comandi Terminale `disco`, `cat`, `scrivi`)
+- Internet: stack ARP/IP/ICMP/UDP-DNS/TCP/HTTP sopra e1000; Browser
+  scarica pagine http vere (niente HTTPS ancora, Chrome vero no:
+  browser Grafite preinstallato)
+- Compatibilita' console: ELF64 statico Linux/Grafite, PE32+ Windows
+  con import kernel32 (GetStdHandle/WriteFile/ExitProcess/
+  WriteConsoleA), Mach-O 64 statico macOS — hello veri eseguiti in
+  ring 3 da disco FAT (comando `esegui <file>`); niente GUI ne'
+  librerie dinamiche ancora
+- Porting ARM64 (QEMU virt): boot EL1, UART, timer, ramfb, setup
+  testuale, programma EL0 con SVC; niente desktop ARM completo
+
 ### Kernel alfa 0.2
 - x86_64 long mode freestanding (C + NASM), avvio GRUB Multiboot e
   UEFI (bootloader in `alfa 0.2/efi/`, kernel flat con `make flat`)
@@ -111,12 +133,12 @@ ChatGPT, Gemini e Copilot. Contatori locali per ora
 Alfa 0.3: processi ring-3, filesystem, app native ELF e compatibilità
 Linux → Windows → macOS, con emulazione ARM. Dettagli in ROADMAP.md.
 
-## Compilare alfa 0.2
+## Compilare alfa 0.3
 
 Servono `nasm`, `gcc` con supporto 32 bit, `grub-mkrescue` e QEMU:
 
 ```bash
-cd "alfa 0.2"
+cd "alfa 0.3"
 make        # crea grafite-os.iso
 make run    # avvia in QEMU
 ```
